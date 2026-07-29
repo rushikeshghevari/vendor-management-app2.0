@@ -1,0 +1,18 @@
+{
+  "name": "vendor-management-2.0",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Repo-root tooling only for the Enterprise Vendor Management System (backend/ + mobile/). backend/ and mobile/ are fully independent projects — each has its own package.json, package-lock.json, and node_modules, and neither is an npm workspace member. This root package.json exists solely for git hooks (Husky + lint-staged) that need to see staged files across both projects; it intentionally has no dependency on either project and nothing in backend/ or mobile/ depends on it.",
+  "scripts": {
+    "prepare": "husky || exit 0",
+    "lint:backend": "npm run lint --prefix backend",
+    "lint:mobile": "npm run lint --prefix mobile"
+  },
+  "devDependencies": {
+    "husky": "^9.1.7",
+    "lint-staged": "^15.2.11"
+  },
+  "engines": {
+    "node": ">=20.0.0"
+  }
+}

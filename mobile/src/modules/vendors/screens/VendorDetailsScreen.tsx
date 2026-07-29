@@ -1,0 +1,364 @@
+import { useState } from 'react';
+import { Alert, Pressable, ScrollView, Text, View } from 'react-native';
+import * as DocumentPicker from 'expo-document-picker';
+import type { NativeStackScreenProps } from '@react-navigation/native-stack';
+import { CheckCircle2, FileText, Upload } from 'lucide-react-native';
+import { Badge, Button, Card, DatePicker, ErrorState, Input, Loader, Modal, ScreenContainer } from '@components/index';
+import { colors } from '@theme/index';
+import { formatDate } from '@utils/index';
+import type { MainStackParamList } from '@navigation/types';
+import { useGetRequirementsQuery } from '@modules/requirements';
+import { VENDOR_STATUS_BADGE_VARIANT, VENDOR_STATUS_LABEL, VENDOR_TYPE_LABEL } from '../components';
+import {
+  useGetVendorByIdQuery,
+  useInviteVendorMutation,
+  useListVendorDocumentsQuery,
+  useUpdateVendorStatusMutation,
+  useUploadVendorDocumentMutation,
+  useVerifyVendorDocumentMutation,
+} from '../services/vendors.api';
+import type { VendorDocumentType } from '../types/vendors.types';
+
+type Props = NativeStackScreenProps<MainStackParamList, 'VendorDetails'>;
+
+const DOCUMENT_TYPES: VendorDocumentType[] = [
+  'GST_CERTIFICATE',
+  'PAN_CARD',
+  'CANCELLED_CHEQUE',
+  'COMPANY_REGISTRATION_CERTIFICATE',
+  'MSME_CERTIFICATE',
+  'ISO_CERTIFICATE',
+  'AUTHORIZATION_LETTER',
+  'OTHER',
+];
+
+const DOCUMENT_TYPE_LABEL: Record<VendorDocumentType, string> = {
+  GST_CERTIFICATE: 'GST Certificate',
+  PAN_CARD: 'PAN Card',
+  CANCELLED_CHEQUE: 'Cancelled Cheque',
+  COMPANY_REGISTRATION_CERTIFICATE: 'Company Registration',
+  MSME_CERTIFICATE: 'MSME Certificate',
+  ISO_CERTIFICATE: 'ISO Certificate',
+  AUTHORIZATION_LETTER: 'Authorization Letter',
+  OTHER: 'Other',
+};
+
+/**
+ * Full vendor profile: contact/address/bank details, documents (list +
+ * upload + verify), status change (activate/deactivate/blacklist), and
+ * inviting the vendor to the public quotation-upload portal for a
+ * requirement. The server remains the real gate on every action here
+ * (`vendors:approve`/`vendors:blacklist` permissions) — this only shows
+ * the buttons when they'd plausibly work.
+ */
+export function VendorDetailsScreen({ route }: Props) {
+  const { vendorId } = route.params;
+  const { data: vendor, isFetching, isError, refetch } = useGetVendorByIdQuery(vendorId);
+  const { data: documents } = useListVendorDocumentsQuery(vendorId);
+  const [updateStatus, { isLoading: isUpdatingStatus }] = useUpdateVendorStatusMutation();
+  const [uploadDocument, { isLoading: isUploading }] = useUploadVendorDocumentMutation();
+  const [verifyDocument] = useVerifyVendorDocumentMutation();
+  const [inviteVendor, { isLoading: isInviting }] = useInviteVendorMutation();
+
+  const [isBlacklistModalOpen, setIsBlacklistModalOpen] = useState(false);
+  const [blacklistReason, setBlacklistReason] = useState('');
+  const [isUploadModalOpen, setIsUploadModalOpen] = useState(false);
+  const [uploadType, setUploadType] = useState<VendorDocumentType>('GST_CERTIFICATE');
+  const [uploadExpiryDate, setUploadExpiryDate] = useState<string | null>(null);
+  const [isInviteModalOpen, setIsInviteModalOpen] = useState(false);
+  const [inviteRequirementId, setInviteRequirementId] = useState('');
+  const [inviteContactEmail, setInviteContactEmail] = useState('');
+
+  const { data: requirementOptions } = useGetRequirementsQuery({ limit: 50, status: 'APPROVED' });
+
+  if (isFetching && !vendor) {
+    return (
+      <ScreenContainer title="Vendor" showBack scrollable={false}>
+        <Loader fullscreen />
+      </ScreenContainer>
+    );
+  }
+
+  if (isError || !vendor) {
+    return (
+      <ScreenContainer title="Vendor" showBack scrollable={false}>
+        <ErrorState title="Couldn't load this vendor" onRetry={refetch} />
+      </ScreenContainer>
+    );
+  }
+
+  const handleActivate = async () => {
+    try {
+      await updateStatus({ id: vendorId, data: { status: 'ACTIVE' } }).unwrap();
+    } catch {
+      Alert.alert('Could not update status', 'You may not have permission to do this.');
+    }
+  };
+
+  const handleDeactivate = async () => {
+    try {
+      await updateStatus({ id: vendorId, data: { status: 'INACTIVE' } }).unwrap();
+    } catch {
+      Alert.alert('Could not update status', 'You may not have permission to do this.');
+    }
+  };
+
+  const handleBlacklist = async () => {
+    if (!blacklistReason.trim()) {
+      Alert.alert('Reason required', 'Please explain why this vendor is being blacklisted.');
+      return;
+    }
+    try {
+      await updateStatus({ id: vendorId, data: { status: 'BLACKLISTED', blacklistReason: blacklistReason.trim() } }).unwrap();
+      setIsBlacklistModalOpen(false);
+      setBlacklistReason('');
+    } catch {
+      Alert.alert('Could not blacklist', 'You may not have permission to do this.');
+    }
+  };
+
+  const handlePickAndUpload = async () => {
+    const result = await DocumentPicker.getDocumentAsync({ multiple: false, copyToCacheDirectory: true });
+    if (result.canceled || !result.assets?.[0]) return;
+    const asset = result.assets[0];
+    try {
+      await uploadDocument({
+        vendorId,
+        documentType: uploadType,
+        expiryDate: uploadExpiryDate,
+        file: { uri: asset.uri, name: asset.name, mimeType: asset.mimeType ?? 'application/octet-stream' },
+      }).unwrap();
+      setIsUploadModalOpen(false);
+      setUploadExpiryDate(null);
+    } catch {
+      Alert.alert('Upload failed', 'Something went wrong uploading this document. Please try again.');
+    }
+  };
+
+  const handleVerify = async (documentId: string) => {
+    try {
+      await verifyDocument({ vendorId, documentId }).unwrap();
+    } catch {
+      Alert.alert('Could not verify', 'You may not have permission to do this.');
+    }
+  };
+
+  const handleInvite = async () => {
+    if (!inviteRequirementId || !inviteContactEmail.trim()) {
+      Alert.alert('Missing details', 'Please select a requirement and enter a contact email.');
+      return;
+    }
+    try {
+      const result = await inviteVendor({
+        id: vendorId,
+        data: { requirementId: inviteRequirementId, contactEmail: inviteContactEmail.trim() },
+      }).unwrap();
+      setIsInviteModalOpen(false);
+      setInviteContactEmail('');
+      setInviteRequirementId('');
+      Alert.alert('Invite sent', `Portal link generated (expires ${formatDate(result.tokenExpiresAt)}). It has been emailed if a mailer is configured.`);
+    } catch {
+      Alert.alert('Could not send invite', 'Please check the requirement and contact email and try again.');
+    }
+  };
+
+  const hasBankDetails = Boolean(vendor.bankName || vendor.accountHolderName || vendor.ifscCode);
+
+  return (
+    <ScreenContainer title="Vendor" showBack>
+      <ScrollView className="px-lg pt-md" showsVerticalScrollIndicator={false}>
+        <Card>
+          <View className="flex-row items-start justify-between">
+            <Text className="flex-1 pr-sm text-lg font-bold text-neutral-900">{vendor.companyName}</Text>
+            <Badge label={VENDOR_STATUS_LABEL[vendor.status]} variant={VENDOR_STATUS_BADGE_VARIANT[vendor.status]} />
+          </View>
+          <Text className="mt-[2px] text-xs text-neutral-500">
+            {vendor.vendorCode} · {VENDOR_TYPE_LABEL[vendor.vendorType]}
+          </Text>
+          {vendor.category.length > 0 ? (
+            <Text className="mt-xs text-xs text-neutral-500">{vendor.category.join(', ')}</Text>
+          ) : null}
+        </Card>
+
+        <Card className="mt-md">
+          <DetailRow label="Contact person" value={vendor.contactPerson} />
+          <DetailRow label="Mobile" value={vendor.mobileNumber} />
+          <DetailRow label="Email" value={vendor.email} />
+          <DetailRow label="Address" value={`${vendor.address}, ${vendor.city}, ${vendor.state} ${vendor.pincode}`} />
+          {vendor.gstin ? <DetailRow label="GSTIN" value={vendor.gstin} /> : null}
+          {vendor.pan ? <DetailRow label="PAN" value={vendor.pan} /> : null}
+        </Card>
+
+        {hasBankDetails ? (
+          <Card className="mt-md">
+            <Text className="mb-sm text-sm font-semibold text-neutral-900">Bank details</Text>
+            {vendor.bankName ? <DetailRow label="Bank" value={vendor.bankName} /> : null}
+            {vendor.accountHolderName ? <DetailRow label="Account holder" value={vendor.accountHolderName} /> : null}
+            {vendor.ifscCode ? <DetailRow label="IFSC" value={vendor.ifscCode} /> : null}
+          </Card>
+        ) : null}
+
+        {vendor.status === 'BLACKLISTED' && vendor.blacklistReason ? (
+          <Card className="mt-md">
+            <Text className="text-sm font-semibold text-danger-700">Blacklisted</Text>
+            <Text className="mt-xs text-xs text-neutral-600">{vendor.blacklistReason}</Text>
+          </Card>
+        ) : null}
+
+        <View className="mb-sm mt-lg flex-row items-center justify-between">
+          <Text className="text-base font-semibold text-neutral-900">Documents ({documents?.length ?? 0})</Text>
+          <Pressable onPress={() => setIsUploadModalOpen(true)} accessibilityRole="button" className="flex-row items-center">
+            <Upload size={16} color={colors.primary[600]} />
+            <Text className="ml-[2px] text-sm font-medium text-primary-600">Upload</Text>
+          </Pressable>
+        </View>
+
+        {(documents ?? []).map((doc) => (
+          <Card key={doc.id} shadow="sm" className="mb-sm flex-row items-center">
+            <FileText size={20} color={colors.neutral[400]} />
+            <View className="ml-sm flex-1 pr-sm">
+              <Text className="text-sm text-neutral-800" numberOfLines={1}>
+                {DOCUMENT_TYPE_LABEL[doc.documentType]}
+              </Text>
+              <Text className="text-xs text-neutral-400" numberOfLines={1}>
+                {doc.fileName}
+              </Text>
+              {doc.expiryDate ? (
+                <Text className="text-xs text-neutral-400" numberOfLines={1}>
+                  Expires {formatDate(doc.expiryDate)}
+                </Text>
+              ) : null}
+            </View>
+            {doc.verifiedAt ? (
+              <Badge label="Verified" variant="success" />
+            ) : (
+              <Pressable onPress={() => void handleVerify(doc.id)} accessibilityRole="button" hitSlop={8}>
+                <CheckCircle2 size={20} color={colors.primary[600]} />
+              </Pressable>
+            )}
+          </Card>
+        ))}
+        {(documents ?? []).length === 0 ? <Text className="text-xs text-neutral-400">No documents uploaded yet.</Text> : null}
+
+        <View className="mb-2xl mt-lg">
+          {vendor.status === 'PENDING_VERIFICATION' || vendor.status === 'INACTIVE' ? (
+            <Button label="Activate Vendor" onPress={() => void handleActivate()} loading={isUpdatingStatus} fullWidth />
+          ) : null}
+          {vendor.status === 'ACTIVE' ? (
+            <View className="flex-row gap-x-sm">
+              <View className="flex-1">
+                <Button label="Deactivate" variant="secondary" onPress={() => void handleDeactivate()} loading={isUpdatingStatus} fullWidth />
+              </View>
+              <View className="flex-1">
+                <Button label="Blacklist" variant="danger" onPress={() => setIsBlacklistModalOpen(true)} fullWidth />
+              </View>
+            </View>
+          ) : null}
+
+          {vendor.status !== 'BLACKLISTED' ? (
+            <View className="mt-sm">
+              <Button
+                label="Invite to Quotation Portal"
+                variant="secondary"
+                onPress={() => setIsInviteModalOpen(true)}
+                fullWidth
+              />
+            </View>
+          ) : null}
+        </View>
+      </ScrollView>
+
+      <Modal visible={isBlacklistModalOpen} onClose={() => setIsBlacklistModalOpen(false)} title="Blacklist this vendor">
+        <Input label="Reason" value={blacklistReason} onChangeText={setBlacklistReason} multiline />
+        <View className="mt-md">
+          <Button label="Confirm" variant="danger" onPress={() => void handleBlacklist()} loading={isUpdatingStatus} fullWidth />
+        </View>
+      </Modal>
+
+      <Modal
+        visible={isUploadModalOpen}
+        onClose={() => {
+          setIsUploadModalOpen(false);
+          setUploadExpiryDate(null);
+        }}
+        title="Upload document"
+      >
+        <Text className="mb-xs text-xs font-medium text-neutral-500">Document type</Text>
+        <View className="flex-row flex-wrap gap-xs">
+          {DOCUMENT_TYPES.map((type) => {
+            const isActive = type === uploadType;
+            return (
+              <Pressable
+                key={type}
+                onPress={() => setUploadType(type)}
+                accessibilityRole="button"
+                accessibilityState={{ selected: isActive }}
+                className={['rounded-full px-sm py-[6px]', isActive ? 'bg-primary-600' : 'bg-neutral-100'].join(' ')}
+              >
+                <Text className={['text-xs font-medium', isActive ? 'text-white' : 'text-neutral-600'].join(' ')}>
+                  {DOCUMENT_TYPE_LABEL[type]}
+                </Text>
+              </Pressable>
+            );
+          })}
+        </View>
+
+        <View className="mt-md">
+          <DatePicker
+            label="Expiry date (optional)"
+            value={uploadExpiryDate}
+            onChange={setUploadExpiryDate}
+            minimumDate={new Date()}
+            clearable
+            helperText="Leave blank if this document doesn't expire"
+          />
+        </View>
+
+        <View className="mt-md">
+          <Button label="Choose file & upload" onPress={() => void handlePickAndUpload()} loading={isUploading} fullWidth />
+        </View>
+      </Modal>
+
+      <Modal visible={isInviteModalOpen} onClose={() => setIsInviteModalOpen(false)} title="Invite to quotation portal">
+        <Text className="mb-xs text-xs font-medium text-neutral-500">Requirement</Text>
+        <ScrollView style={{ maxHeight: 180 }} showsVerticalScrollIndicator={false}>
+          {(requirementOptions?.items ?? []).map((requirement) => {
+            const isSelected = requirement.id === inviteRequirementId;
+            return (
+              <Pressable
+                key={requirement.id}
+                onPress={() => setInviteRequirementId(requirement.id)}
+                accessibilityRole="button"
+                accessibilityState={{ selected: isSelected }}
+                className="flex-row items-center justify-between py-sm"
+              >
+                <Text className={['text-sm', isSelected ? 'font-semibold text-primary-700' : 'text-neutral-700'].join(' ')} numberOfLines={1}>
+                  {requirement.title}
+                </Text>
+                {isSelected ? <CheckCircle2 size={16} color={colors.primary[600]} /> : null}
+              </Pressable>
+            );
+          })}
+          {(requirementOptions?.items ?? []).length === 0 ? (
+            <Text className="py-sm text-xs text-neutral-400">No approved requirements available.</Text>
+          ) : null}
+        </ScrollView>
+        <View className="mt-sm">
+          <Input label="Contact email" value={inviteContactEmail} onChangeText={setInviteContactEmail} keyboardType="email-address" autoCapitalize="none" />
+        </View>
+        <View className="mt-md">
+          <Button label="Send Invite" onPress={() => void handleInvite()} loading={isInviting} fullWidth />
+        </View>
+      </Modal>
+    </ScreenContainer>
+  );
+}
+
+function DetailRow({ label, value }: { label: string; value: string }) {
+  return (
+    <View className="mb-xs flex-row items-start justify-between">
+      <Text className="text-xs text-neutral-500">{label}</Text>
+      <Text className="max-w-[70%] text-right text-xs font-medium text-neutral-800">{value}</Text>
+    </View>
+  );
+}
