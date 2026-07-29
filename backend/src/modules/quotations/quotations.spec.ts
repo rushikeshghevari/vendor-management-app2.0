@@ -874,6 +874,7 @@ describe('Vendor auto-match, linking, finalize and portal link', () => {
 
     const portalLinkRes = await request(app)
       .post(`/api/v1/quotations/${quotationId}/portal-link`)
+      .send({ type: 'UPDATE' })
       .set('Authorization', `Bearer ${accessToken}`);
     expect(portalLinkRes.status).toBe(400);
   });

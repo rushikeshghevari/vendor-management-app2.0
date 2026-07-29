@@ -1,5 +1,6 @@
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { LoadingScreen, SetNewPasswordScreen } from '@modules/auth/screens';
+import { VendorRegisterScreen } from '@modules/vendors/screens';
 import { useAuthBootstrap } from '@modules/auth/hooks';
 import { useAppSelector } from '@store/hooks';
 import { AuthStack } from './AuthStack';
@@ -43,7 +44,10 @@ export function RootNavigator() {
   }
 
   return (
-    <Stack.Navigator screenOptions={{ headerShown: false }}>
+    <Stack.Navigator
+      screenOptions={{ headerShown: false }}
+      initialRouteName={isAuthenticated ? (mustChangePassword ? 'SetNewPassword' : 'Main') : 'Auth'}
+    >
       {isAuthenticated ? (
         mustChangePassword ? (
           <Stack.Screen name="SetNewPassword" component={SetNewPasswordScreen} />
@@ -53,6 +57,7 @@ export function RootNavigator() {
       ) : (
         <Stack.Screen name="Auth" component={AuthStack} />
       )}
+      <Stack.Screen name="VendorRegister" component={VendorRegisterScreen} />
     </Stack.Navigator>
   );
 }

@@ -52,6 +52,8 @@ export enum NotificationType {
   // notifyUploadOutcome.
   QuotationParsed = 'QUOTATION_PARSED',
   QuotationReviewRequired = 'QUOTATION_REVIEW_REQUIRED',
+  VendorSubmitted = 'VENDOR_SUBMITTED',
+  VendorPendingVerification = 'VENDOR_PENDING_VERIFICATION',
 }
 
 export enum NotificationChannel {

@@ -1,22 +1,28 @@
-import { useMemo, useState } from 'react';
-import { RefreshControl, ScrollView, View } from 'react-native';
+import { useState } from 'react';
+import { RefreshControl, ScrollView, Text, TouchableOpacity, View } from 'react-native';
 import type { BottomTabScreenProps } from '@react-navigation/bottom-tabs';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import {
   Building2,
+  CheckCircle2,
   Clock,
   ClipboardList,
+  FileCheck,
   FilePlus2,
   FileSpreadsheet,
+  FileX,
   LayoutDashboard,
-  ShoppingCart,
+  Link,
+  ShieldCheck,
+  UserCheck,
   UserPlus,
   UserRoundPlus,
   Users,
-  Wallet,
-  type LucideIcon,
+  XCircle,
 } from 'lucide-react-native';
 import {
+  Badge,
+  Card,
   EmptyState,
   ErrorState,
   KpiCard,
@@ -29,82 +35,62 @@ import { colors } from '@theme/index';
 import { Role } from '@constants/index';
 import { useAppSelector } from '@store/hooks';
 import type { BottomTabParamList, MainStackParamList } from '@navigation/types';
-import { ActivityTimelineItem, PendingTaskCard } from '../components';
-import { useGetDashboardOverviewQuery } from '../services/dashboard.api';
-import type { KpiId, PendingTask } from '../types/dashboard.types';
+import {
+  useGetAccountsDashboardSummaryQuery,
+  useGetApprovedQuotationsQuery,
+  useGetDepartmentDashboardSummaryQuery,
+  useGetRecentActivitiesQuery,
+} from '../services/dashboard.api';
+import { formatDate } from '../../../utils/format';
 
 type Props = BottomTabScreenProps<BottomTabParamList, 'HomeTab'>;
 
-const KPI_META: Record<KpiId, { icon: LucideIcon; iconColor: string; bgClassName: string }> = {
-  requirements: {
-    icon: ClipboardList,
-    iconColor: colors.primary[600],
-    bgClassName: 'bg-primary-50',
-  },
-  pendingApprovals: { icon: Clock, iconColor: colors.warning[600], bgClassName: 'bg-warning-50' },
-  activeVendors: { icon: Building2, iconColor: colors.success[600], bgClassName: 'bg-success-50' },
-  payments: { icon: Wallet, iconColor: colors.primary[600], bgClassName: 'bg-primary-50' },
-};
-
-/**
- * Landing screen after login (the Home tab) — KPI tiles, quick actions,
- * the pending-approvals worklist, and a recent-activity feed. The
- * greeting/avatar/search/bell chrome above it is the fixed `AppHeader`
- * (via `ScreenContainer`'s `greeting` mode), not part of this screen's
- * own scroll content. Data comes from `useGetDashboardOverviewQuery`,
- * which is mock-backed for now (see `dashboard.api.ts`) but shaped like
- * the real response.
- */
 export function DashboardScreen({ navigation }: Props) {
   const user = useAppSelector((state) => state.auth.user);
-  const { data, isLoading, isFetching, isError, refetch } = useGetDashboardOverviewQuery();
+  const parentNavigation = navigation.getParent<NativeStackNavigationProp<MainStackParamList>>();
   const [search, setSearch] = useState('');
 
-  const parentNavigation = navigation.getParent<NativeStackNavigationProp<MainStackParamList>>();
+  const isAccounts = user?.role === Role.AccountsDepartment;
+  const isDirector = user?.role === Role.Director1 || user?.role === Role.Director2;
 
-  const filteredTasks = useMemo(() => {
-    if (!data) return [];
-    const query = search.trim().toLowerCase();
-    if (!query) return data.pendingTasks;
-    return data.pendingTasks.filter(
-      (task) =>
-        task.title.toLowerCase().includes(query) || task.subtitle.toLowerCase().includes(query),
-    );
-  }, [data, search]);
+  const {
+    data: deptSummary,
+    isLoading: isDeptLoading,
+    isFetching: isDeptFetching,
+    refetch: refetchDept,
+  } = useGetDepartmentDashboardSummaryQuery(undefined, { skip: isAccounts });
 
-  const handleTaskPress = (task: PendingTask): void => {
-    switch (task.type) {
-      case 'requirement':
-        navigation.navigate('RequirementsTab');
-        break;
-      case 'vendor':
-        navigation.navigate('VendorsTab');
-        break;
-      case 'quotation':
-        parentNavigation?.navigate('Quotations');
-        break;
-      case 'purchase-order':
-        parentNavigation?.navigate('PurchaseOrders');
-        break;
-      case 'payment':
-        parentNavigation?.navigate('Payments');
-        break;
+  const {
+    data: accountsSummary,
+    isLoading: isAccountsLoading,
+    isFetching: isAccountsFetching,
+    refetch: refetchAccounts,
+  } = useGetAccountsDashboardSummaryQuery(undefined, { skip: !isAccounts });
+
+  const {
+    data: approvedQuotations = [],
+    isLoading: isApprLoading,
+    refetch: refetchApproved,
+  } = useGetApprovedQuotationsQuery();
+
+  const {
+    data: recentActivities = [],
+    isLoading: isActLoading,
+    refetch: refetchActivities,
+  } = useGetRecentActivitiesQuery();
+
+  const isLoading = isDeptLoading || isAccountsLoading || isApprLoading || isActLoading;
+  const isFetching = isDeptFetching || isAccountsFetching;
+
+  const handleRefetch = () => {
+    if (!isAccounts && refetchDept) {
+      void refetchDept();
     }
-  };
-
-  const handleKpiPress = (id: KpiId): void => {
-    switch (id) {
-      case 'requirements':
-      case 'pendingApprovals':
-        navigation.navigate('RequirementsTab');
-        break;
-      case 'activeVendors':
-        navigation.navigate('VendorsTab');
-        break;
-      case 'payments':
-        parentNavigation?.navigate('Payments');
-        break;
+    if (isAccounts && refetchAccounts) {
+      void refetchAccounts();
     }
+    void refetchApproved();
+    void refetchActivities();
   };
 
   const quickActions = [
@@ -116,7 +102,7 @@ export function DashboardScreen({ navigation }: Props) {
       onPress: () => navigation.navigate('RequirementsTab'),
     },
     {
-      label: 'Add Vendor',
+      label: 'Vendors',
       icon: UserPlus,
       accentColor: colors.success[600],
       accentBgClassName: 'bg-success-50',
@@ -129,17 +115,7 @@ export function DashboardScreen({ navigation }: Props) {
       accentBgClassName: 'bg-primary-50',
       onPress: () => parentNavigation?.navigate('Quotations'),
     },
-    {
-      label: 'Purchase Orders',
-      icon: ShoppingCart,
-      accentColor: colors.success[600],
-      accentBgClassName: 'bg-success-50',
-      onPress: () => parentNavigation?.navigate('PurchaseOrders'),
-    },
-    // Director Dashboard — "Only users with Director permissions can
-    // access this dashboard"; `dashboard:director` (Director1/Director2
-    // only) is the real, server-side gate, this just decides the button.
-    ...(user?.role === Role.Director1 || user?.role === Role.Director2
+    ...(isDirector
       ? [
           {
             label: 'Director Dashboard',
@@ -150,9 +126,6 @@ export function DashboardScreen({ navigation }: Props) {
           },
         ]
       : []),
-    // Master-data management shortcuts — Super Admin only (not the broader
-    // `departments:create`/`update` permission CEO also holds; this set is
-    // specifically an admin-console shortcut, not a general RBAC gate).
     ...(user?.role === Role.SuperAdmin
       ? [
           {
@@ -192,9 +165,7 @@ export function DashboardScreen({ navigation }: Props) {
     quickActionRows.push(quickActions.slice(i, i + 4));
   }
 
-  if (!user) {
-    return null;
-  }
+  if (!user) return null;
 
   if (isLoading) {
     return (
@@ -204,17 +175,15 @@ export function DashboardScreen({ navigation }: Props) {
     );
   }
 
-  if (isError || !data) {
+  const filteredApprovedQuotations = approvedQuotations.filter((q) => {
+    if (!search.trim()) return true;
+    const s = search.toLowerCase();
     return (
-      <ScreenContainer greeting scrollable={false}>
-        <ErrorState
-          title="Couldn't load your dashboard"
-          description="Check your connection and try again."
-          onRetry={refetch}
-        />
-      </ScreenContainer>
+      q.quotationNumber.toLowerCase().includes(s) ||
+      q.requirementName.toLowerCase().includes(s) ||
+      q.selectedVendorName.toLowerCase().includes(s)
     );
-  }
+  });
 
   return (
     <ScreenContainer
@@ -222,7 +191,7 @@ export function DashboardScreen({ navigation }: Props) {
       scrollable={false}
       searchValue={search}
       onSearchChange={setSearch}
-      searchPlaceholder="Search requirements, vendors, tasks…"
+      searchPlaceholder="Search requirements, vendors, quotations…"
     >
       <ScrollView
         className="flex-1"
@@ -231,27 +200,121 @@ export function DashboardScreen({ navigation }: Props) {
         refreshControl={
           <RefreshControl
             refreshing={isFetching}
-            onRefresh={refetch}
+            onRefresh={handleRefetch}
             tintColor={colors.primary[600]}
             colors={[colors.primary[600]]}
           />
         }
       >
-        <View className="flex-row flex-wrap justify-between gap-y-md px-lg">
-          {data.kpis.map((kpi) => (
+        {/* KPI Cards — Department User View */}
+        {!isAccounts && deptSummary && (
+          <View className="flex-row flex-wrap justify-between gap-y-md px-lg">
             <KpiCard
-              key={kpi.id}
-              icon={KPI_META[kpi.id].icon}
-              accentColor={KPI_META[kpi.id].iconColor}
-              accentBgClassName={KPI_META[kpi.id].bgClassName}
-              label={kpi.label}
-              value={kpi.value}
-              changeLabel={kpi.changeLabel}
-              onPress={() => handleKpiPress(kpi.id)}
+              icon={ClipboardList}
+              accentColor={colors.primary[600]}
+              accentBgClassName="bg-primary-50"
+              label="Total Requirements"
+              value={deptSummary.totalRequirements}
+              onPress={() => navigation.navigate('RequirementsTab')}
             />
-          ))}
-        </View>
+            <KpiCard
+              icon={Clock}
+              accentColor={colors.neutral[500]}
+              accentBgClassName="bg-neutral-100"
+              label="Draft Requirements"
+              value={deptSummary.draftRequirements}
+              onPress={() => navigation.navigate('RequirementsTab')}
+            />
+            <KpiCard
+              icon={FileCheck}
+              accentColor={colors.warning[600]}
+              accentBgClassName="bg-warning-50"
+              label="Submitted Requirements"
+              value={deptSummary.submittedRequirements}
+              onPress={() => navigation.navigate('RequirementsTab')}
+            />
+            <KpiCard
+              icon={CheckCircle2}
+              accentColor={colors.success[600]}
+              accentBgClassName="bg-success-50"
+              label="Approved Quotations"
+              value={deptSummary.approvedQuotations}
+              onPress={() => parentNavigation?.navigate('Quotations')}
+            />
+            <KpiCard
+              icon={FileX}
+              accentColor={colors.danger[600]}
+              accentBgClassName="bg-danger-50"
+              label="Rejected Quotations"
+              value={deptSummary.rejectedQuotations}
+              onPress={() => parentNavigation?.navigate('Quotations')}
+            />
+            <KpiCard
+              icon={Clock}
+              accentColor={colors.warning[600]}
+              accentBgClassName="bg-warning-50"
+              label="Pending Director"
+              value={deptSummary.pendingDirectorApproval}
+              onPress={() => parentNavigation?.navigate('Quotations')}
+            />
+            <KpiCard
+              icon={UserPlus}
+              accentColor={colors.warning[600]}
+              accentBgClassName="bg-warning-50"
+              label="Vendor Onboarding Pending"
+              value={deptSummary.vendorRegistrationPending}
+              onPress={() => navigation.navigate('VendorsTab')}
+            />
+            <KpiCard
+              icon={UserCheck}
+              accentColor={colors.success[600]}
+              accentBgClassName="bg-success-50"
+              label="Vendor Onboarding Done"
+              value={deptSummary.vendorRegistrationCompleted}
+              onPress={() => navigation.navigate('VendorsTab')}
+            />
+          </View>
+        )}
 
+        {/* KPI Cards — Accounts View */}
+        {isAccounts && accountsSummary && (
+          <View className="flex-row flex-wrap justify-between gap-y-md px-lg">
+            <KpiCard
+              icon={Clock}
+              accentColor={colors.warning[600]}
+              accentBgClassName="bg-warning-50"
+              label="Pending Verification"
+              value={accountsSummary.pendingVendorVerification}
+              onPress={() => navigation.navigate('VendorsTab')}
+            />
+            <KpiCard
+              icon={UserPlus}
+              accentColor={colors.info[600]}
+              accentBgClassName="bg-info-50"
+              label="Update Requests"
+              value={accountsSummary.vendorUpdateRequests}
+              onPress={() => navigation.navigate('VendorsTab')}
+            />
+            <KpiCard
+              icon={ShieldCheck}
+              accentColor={colors.success[600]}
+              accentBgClassName="bg-success-50"
+              label="Active Vendors"
+              value={accountsSummary.activeVendors}
+              onPress={() => navigation.navigate('VendorsTab')}
+            />
+            <KpiCard
+              icon={XCircle}
+              accentColor={colors.danger[600]}
+              accentBgClassName="bg-danger-50"
+              label="Rejected Vendors"
+              value={accountsSummary.rejectedVendors}
+              onPress={() => navigation.navigate('VendorsTab')}
+            />
+          </View>
+        )}
+
+        {/* Quick Actions */}
         <View className="mt-xl px-lg">
           <SectionHeader title="Quick Actions" />
           {quickActionRows.map((row, rowIndex) => (
@@ -266,36 +329,115 @@ export function DashboardScreen({ navigation }: Props) {
           ))}
         </View>
 
+        {/* Approved Quotations Section for Department User */}
+        {!isAccounts && (
+          <View className="mt-xl px-lg">
+            <SectionHeader
+              title="Approved Quotations"
+              subtitle="Quotations finalized by Directors ready for vendor onboarding"
+            />
+            <View className="mt-md">
+              {filteredApprovedQuotations.length === 0 ? (
+                <EmptyState
+                  title="No Approved Quotations"
+                  description="When a Director finalizes a quotation, it will appear here for 1-tap vendor verification & link generation."
+                />
+              ) : (
+                filteredApprovedQuotations.map((item, index) => (
+                  <Card
+                    key={`appr-${item.id}-${index}`}
+                    className="mb-md p-md bg-white border border-neutral-200 rounded-lg shadow-sm"
+                  >
+                    <View className="flex-row items-center justify-between mb-xs">
+                      <Text className="text-body-sm font-semibold text-primary-700">
+                        {item.quotationNumber}
+                      </Text>
+                      <Badge
+                        variant={item.approvalStatus === 'FINALIZED' ? 'success' : 'info'}
+                        size="sm"
+                      >
+                        {item.approvalStatus}
+                      </Badge>
+                    </View>
+
+                    <Text className="text-title-sm font-bold text-neutral-900 mb-2 font-inter-heading">
+                      {item.requirementName}
+                    </Text>
+
+                    <View className="bg-neutral-50 p-sm rounded-md mb-md border border-neutral-100">
+                      <View className="flex-row justify-between mb-1">
+                        <Text className="text-caption text-neutral-500 font-inter">Selected Vendor</Text>
+                        <Text className="text-caption font-semibold text-neutral-800 font-inter">
+                          {item.selectedVendorName}
+                        </Text>
+                      </View>
+
+                      <View className="flex-row justify-between mb-1">
+                        <Text className="text-caption text-neutral-500 font-inter">Vendor Status</Text>
+                        <Badge
+                          variant={
+                            item.currentVendorStatus === 'ACTIVE'
+                              ? 'success'
+                              : item.currentVendorStatus === 'REJECTED'
+                              ? 'danger'
+                              : 'warning'
+                          }
+                          size="sm"
+                        >
+                          {item.currentVendorStatus}
+                        </Badge>
+                      </View>
+
+                      {item.approvalDate && (
+                        <View className="flex-row justify-between">
+                          <Text className="text-caption text-neutral-500 font-inter">Approved Date</Text>
+                          <Text className="text-caption text-neutral-600 font-inter">
+                            {formatDate(item.approvalDate)}
+                          </Text>
+                        </View>
+                      )}
+                    </View>
+
+                    <TouchableOpacity
+                      activeOpacity={0.7}
+                      onPress={() =>
+                        parentNavigation?.navigate('QuotationDetails', { quotationId: item.id })
+                      }
+                      className="bg-primary-600 flex-row items-center justify-center py-2 px-md rounded-md"
+                    >
+                      <Link size={16} color="#FFFFFF" />
+                      <Text className="text-body-sm font-semibold text-white ml-2 font-inter">
+                        Open Quotation & Verification
+                      </Text>
+                    </TouchableOpacity>
+                  </Card>
+                ))
+              )}
+            </View>
+          </View>
+        )}
+
+        {/* Live Recent Activity Stream */}
         <View className="mt-xl px-lg">
-          <SectionHeader
-            title="Pending Tasks"
-            actionLabel="View All"
-            onActionPress={() => navigation.navigate('RequirementsTab')}
-          />
+          <SectionHeader title="Recent Activity" subtitle="Live ERP audit log stream" />
           <View className="mt-md">
-            {filteredTasks.length === 0 ? (
-              <EmptyState
-                title="No matching tasks"
-                description={search ? 'Try a different search term.' : 'You’re all caught up.'}
-              />
+            {recentActivities.length === 0 ? (
+              <EmptyState title="No recent activity" description="Audit log events will show up here." />
             ) : (
-              filteredTasks.map((task) => (
-                <PendingTaskCard key={task.id} task={task} onPress={() => handleTaskPress(task)} />
+              recentActivities.map((act, index) => (
+                <Card key={`act-${act.id}-${index}`} className="mb-sm p-sm bg-white border border-neutral-100 rounded-md">
+                  <View className="flex-row justify-between items-center mb-1">
+                    <Text className="text-body-sm font-bold text-neutral-900 font-inter">
+                      {act.title}
+                    </Text>
+                    <Text className="text-caption text-neutral-400 font-inter">
+                      {formatDate(act.createdAt)}
+                    </Text>
+                  </View>
+                  <Text className="text-caption text-neutral-600 font-inter">{act.description}</Text>
+                </Card>
               ))
             )}
-          </View>
-        </View>
-
-        <View className="mt-xl px-lg">
-          <SectionHeader title="Recent Activity" />
-          <View className="mt-md">
-            {data.recentActivity.map((activity, index) => (
-              <ActivityTimelineItem
-                key={activity.id}
-                activity={activity}
-                isLast={index === data.recentActivity.length - 1}
-              />
-            ))}
           </View>
         </View>
       </ScrollView>

@@ -31,4 +31,28 @@ export class DashboardController {
     });
     res.status(200).json(new ApiResponse(200, result));
   };
+
+  getDepartmentSummary = async (req: Request, res: Response): Promise<void> => {
+    if (!req.user) throw ApiError.unauthorized();
+    const summary = await this.dashboardService.getDepartmentSummary(req.user.id);
+    res.status(200).json(new ApiResponse(200, summary));
+  };
+
+  getAccountsSummary = async (req: Request, res: Response): Promise<void> => {
+    if (!req.user) throw ApiError.unauthorized();
+    const summary = await this.dashboardService.getAccountsSummary();
+    res.status(200).json(new ApiResponse(200, summary));
+  };
+
+  getApprovedQuotations = async (req: Request, res: Response): Promise<void> => {
+    if (!req.user) throw ApiError.unauthorized();
+    const result = await this.dashboardService.getApprovedQuotations(req.user.id);
+    res.status(200).json(new ApiResponse(200, result));
+  };
+
+  getRecentActivities = async (req: Request, res: Response): Promise<void> => {
+    if (!req.user) throw ApiError.unauthorized();
+    const result = await this.dashboardService.getRecentActivities();
+    res.status(200).json(new ApiResponse(200, result));
+  };
 }

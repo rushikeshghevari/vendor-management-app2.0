@@ -73,6 +73,10 @@ export interface IVendor extends Document, IBaseDocument {
   onboardedVia: Types.ObjectId | null;
   /** Owner/proprietor name, collected at Vendor Onboarding — distinct from `contactPerson`. */
   ownerName: string | null;
+  declarationAccepted: boolean;
+  digitalSignature: string | null;
+  rejectionReason: string | null;
+  requestedChangesRemarks: string | null;
 }
 
 const vendorSchema = new Schema<IVendor>({
@@ -149,6 +153,10 @@ const vendorSchema = new Schema<IVendor>({
   notes: { type: String, trim: true, maxlength: 2000, default: null },
   onboardedVia: { type: Schema.Types.ObjectId, ref: 'VendorOnboardingToken', default: null },
   ownerName: { type: String, trim: true, maxlength: 200, default: null },
+  declarationAccepted: { type: Boolean, default: false },
+  digitalSignature: { type: String, trim: true, default: null },
+  rejectionReason: { type: String, trim: true, default: null },
+  requestedChangesRemarks: { type: String, trim: true, default: null },
 });
 
 applyBaseSchema(vendorSchema);

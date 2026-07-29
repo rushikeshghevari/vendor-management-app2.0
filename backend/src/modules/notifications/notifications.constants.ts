@@ -138,4 +138,12 @@ export const NOTIFICATION_TEMPLATES: Record<NotificationType, NotificationTempla
     title: '{announcementTitle}',
     body: '{announcementBody}',
   },
+  [NotificationType.VendorSubmitted]: {
+    title: 'Vendor Registration Submitted',
+    body: 'Vendor {vendorName} has submitted their onboarding details.',
+  },
+  [NotificationType.VendorPendingVerification]: {
+    title: 'Vendor Pending Verification',
+    body: 'Vendor {vendorName} is waiting for Accounts verification.',
+  },
 };

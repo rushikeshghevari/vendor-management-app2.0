@@ -1,27 +1,18 @@
 import { ApiEndpoints, baseApi } from '@api/index';
 import type { ApiSuccessResponse } from '@app-types/index';
 import type {
+  AccountsDashboardSummary,
+  ApprovedQuotation,
   DashboardOverview,
+  DepartmentDashboardSummary,
   DirectorDashboardSummary,
   DirectorPendingRequirementListResult,
+  RecentActivity,
 } from '../types/dashboard.types';
 import { MOCK_DASHBOARD_OVERVIEW } from './dashboard.mock';
 
 const DASHBOARD_URL = ApiEndpoints.dashboard;
 
-/**
- * Dashboard module — RTK Query endpoints.
- *
- * `getDashboardOverview` uses `queryFn` instead of `query` because the
- * backend route (`GET /dashboard/overview`) doesn't exist yet —
- * `backend/src/modules/dashboard` is still skeleton. It's still a real
- * RTK Query endpoint (same generated hook, same cache/loading/error
- * behavior as every other endpoint in this app), so once the backend
- * lands, swapping this `queryFn` for
- * `query: () => ({ url: `${ApiEndpoints.dashboard}/overview` })` is the
- * only change needed — nothing downstream (the screen, its components)
- * has to know the difference.
- */
 export const dashboardApi = baseApi.injectEndpoints({
   endpoints: (builder) => ({
     getDashboardOverview: builder.query<DashboardOverview, void>({
@@ -32,10 +23,31 @@ export const dashboardApi = baseApi.injectEndpoints({
       providesTags: ['Dashboard'],
     }),
 
+    getDepartmentDashboardSummary: builder.query<DepartmentDashboardSummary, void>({
+      query: () => ({ url: `${DASHBOARD_URL}/department/summary`, method: 'GET' }),
+      transformResponse: (response: ApiSuccessResponse<DepartmentDashboardSummary>) => response.data,
+      providesTags: ['Dashboard', 'Requirements', 'Quotations'],
+    }),
+
+    getAccountsDashboardSummary: builder.query<AccountsDashboardSummary, void>({
+      query: () => ({ url: `${DASHBOARD_URL}/accounts/summary`, method: 'GET' }),
+      transformResponse: (response: ApiSuccessResponse<AccountsDashboardSummary>) => response.data,
+      providesTags: ['Dashboard', 'Vendors'],
+    }),
+
+    getApprovedQuotations: builder.query<ApprovedQuotation[], void>({
+      query: () => ({ url: `${DASHBOARD_URL}/approved-quotations`, method: 'GET' }),
+      transformResponse: (response: ApiSuccessResponse<ApprovedQuotation[]>) => response.data,
+      providesTags: ['Dashboard', 'Quotations', 'Vendors'],
+    }),
+
+    getRecentActivities: builder.query<RecentActivity[], void>({
+      query: () => ({ url: `${DASHBOARD_URL}/activities`, method: 'GET' }),
+      transformResponse: (response: ApiSuccessResponse<RecentActivity[]>) => response.data,
+      providesTags: ['Dashboard', 'Requirements', 'Quotations', 'Vendors'],
+    }),
+
     // ---- Director Dashboard ---------------------------------------------
-    //
-    // Real endpoints — `backend/src/modules/dashboard` is implemented for
-    // this part (unlike `getDashboardOverview` above, still mock-backed).
 
     getDirectorDashboardSummary: builder.query<DirectorDashboardSummary, void>({
       query: () => ({ url: `${DASHBOARD_URL}/director/summary`, method: 'GET' }),
@@ -66,6 +78,10 @@ export const dashboardApi = baseApi.injectEndpoints({
 
 export const {
   useGetDashboardOverviewQuery,
+  useGetDepartmentDashboardSummaryQuery,
+  useGetAccountsDashboardSummaryQuery,
+  useGetApprovedQuotationsQuery,
+  useGetRecentActivitiesQuery,
   useGetDirectorDashboardSummaryQuery,
   useGetDirectorPendingRequirementsQuery,
 } = dashboardApi;

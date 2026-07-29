@@ -23,6 +23,8 @@ export interface IVendorOnboardingToken extends Document, IBaseDocument {
   status: OnboardingTokenStatus;
   type: OnboardingTokenType;
   issuedBy: Types.ObjectId;
+  revokedAt?: Date | null;
+  revokedBy?: Types.ObjectId | null;
 }
 
 const vendorOnboardingTokenSchema = new Schema<IVendorOnboardingToken>({
@@ -46,6 +48,8 @@ const vendorOnboardingTokenSchema = new Schema<IVendorOnboardingToken>({
     required: true,
   },
   issuedBy: { type: Schema.Types.ObjectId, ref: 'User', required: true },
+  revokedAt: { type: Date, default: null },
+  revokedBy: { type: Schema.Types.ObjectId, ref: 'User', default: null },
 });
 
 applyBaseSchema(vendorOnboardingTokenSchema);

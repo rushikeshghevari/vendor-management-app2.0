@@ -1,42 +1,32 @@
 import * as Linking from 'expo-linking';
-import type { LinkingOptions } from '@react-navigation/native';
+import { getStateFromPath as defaultGetStateFromPath, type LinkingOptions } from '@react-navigation/native';
 import type { RootStackParamList } from './types';
 
 const prefix = Linking.createURL('/');
 
+function decodeTokenSegment(token: string): string {
+  try {
+    return decodeURIComponent(token);
+  } catch {
+    return token;
+  }
+}
+
 /**
- * Deep linking config, ready for universal/app links. `Main`'s nested
- * screens mirror `MainStackParamList` (see `navigation/types.ts`) for
- * every screen that's meaningful to link straight to — most importantly
- * `Notifications`, the fallback target `navigateToNotificationTarget`
- * (see `modules/notifications/utils/navigateToNotificationTarget.ts`)
- * resolves a push tap to when there's no more specific screen for its
- * entity type. Screens with no real-world reason to be linked to (the
- * Create/Edit forms, AuthDebug, ...) are deliberately left out rather than
- * wired for their own sake.
+ * Deep linking config — supports universal/app links and direct URL parsing
+ * for unauthenticated vendor onboarding portal links without requiring login.
  */
 export const linking: LinkingOptions<RootStackParamList> = {
   prefixes: [prefix, 'vendormanagement://'],
   config: {
     screens: {
-      Auth: 'auth',
-      // Vendor Portal — the invitation email links straight to
-      // `vendormanagement://vendor-register/:token` (see
-      // `VendorInvitationService.invite`, backend); `vendor-login` is for a
-      // returning vendor's own bookmark/shortcut.
-      VendorAuth: {
+      Auth: {
         screens: {
-          VendorRegister: 'vendor-register/:token',
-          VendorLogin: 'vendor-login',
+          Login: 'login',
+          VendorRegister: 'vendor-portal/:token',
         },
       },
-      VendorMain: {
-        screens: {
-          VendorDashboard: 'vendor-dashboard',
-          VendorProfile: 'vendor-profile',
-          VendorDocuments: 'vendor-documents',
-        },
-      },
+      VendorRegister: 'vendor/register/:token',
       Main: {
         screens: {
           Tabs: {
@@ -62,5 +52,55 @@ export const linking: LinkingOptions<RootStackParamList> = {
         },
       },
     },
+  },
+  getStateFromPath(path, options) {
+    const cleanPath = path.replace(/^\/+/, '').replace(/\/+$/, '');
+    const segments = cleanPath.replace(/[?#].*$/, '').split('/').filter(Boolean);
+
+    if (segments.length >= 2) {
+      const firstSegment = segments.at(0) ?? '';
+      const secondSegment = segments.at(1) ?? '';
+
+      if (firstSegment === 'vendor-portal' || firstSegment === 'vendor-register') {
+        const token = segments.at(-1) ?? '';
+        if (token && token !== 'vendor-portal' && token !== 'vendor-register') {
+          return {
+            routes: [
+              {
+                name: 'Auth',
+                state: {
+                  routes: [
+                    {
+                      name: 'VendorRegister',
+                      params: { token: decodeTokenSegment(token) },
+                    },
+                  ],
+                },
+              },
+            ],
+          };
+        }
+      } else if (firstSegment === 'vendor' && secondSegment === 'register' && segments.length >= 3) {
+        const token = segments.at(-1) ?? '';
+        if (token && token !== 'register') {
+          return {
+            routes: [
+              {
+                name: 'Auth',
+                state: {
+                  routes: [
+                    {
+                      name: 'VendorRegister',
+                      params: { token: decodeTokenSegment(token) },
+                    },
+                  ],
+                },
+              },
+            ],
+          };
+        }
+      }
+    }
+    return defaultGetStateFromPath(path, options);
   },
 };

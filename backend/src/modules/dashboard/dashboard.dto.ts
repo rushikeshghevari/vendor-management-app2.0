@@ -35,3 +35,46 @@ export interface DirectorPendingRequirementListDto {
   items: DirectorPendingRequirementDto[];
   meta: PaginationMeta;
 }
+
+export interface DepartmentDashboardSummaryDto {
+  totalRequirements: number;
+  draftRequirements: number;
+  submittedRequirements: number;
+  approvedQuotations: number;
+  rejectedQuotations: number;
+  pendingDirectorApproval: number;
+  vendorRegistrationPending: number;
+  vendorRegistrationCompleted: number;
+}
+
+export interface AccountsDashboardSummaryDto {
+  pendingVendorVerification: number;
+  vendorUpdateRequests: number;
+  activeVendors: number;
+  rejectedVendors: number;
+}
+
+export interface ApprovedQuotationDto {
+  id: string;
+  quotationNumber: string;
+  requirementId: string;
+  requirementName: string;
+  selectedVendorId: string | null;
+  selectedVendorName: string;
+  approvalStatus: string;
+  approvalDate: Date | null;
+  currentVendorStatus: string;
+  portalUrl: string | null;
+  tokenExpiresAt: Date | null;
+  tokenStatus: string | null;
+}
+
+export interface RecentActivityDto {
+  id: string;
+  title: string;
+  description: string;
+  entityType: string;
+  entityId: string | null;
+  performedBy: string;
+  createdAt: Date;
+}

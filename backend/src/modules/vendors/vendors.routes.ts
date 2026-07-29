@@ -1,7 +1,7 @@
 import { Router } from 'express';
 import { asyncHandler } from '@utils/asyncHandler';
 import { requireAuth } from '@middlewares/auth.middleware';
-import { requirePermission } from '@middlewares/permission.middleware';
+import { requireAnyPermission, requirePermission } from '@middlewares/permission.middleware';
 import { validate } from '@middlewares/validate.middleware';
 import { uploadSingle } from '@middlewares/upload.middleware';
 import { VendorsController } from './vendors.controller';
@@ -42,9 +42,16 @@ router.get(
 router.post(
   '/check-existing',
   requireAuth,
-  requirePermission('vendors:read'),
+  requireAnyPermission('vendors:read', 'quotations:upload', 'quotations:read'),
   validate({ body: vendorOnboardingCheckExistingSchema }),
   asyncHandler(controller.checkExisting),
+);
+
+router.get(
+  '/submissions/pending',
+  requireAuth,
+  requirePermission('vendors:read'),
+  asyncHandler(controller.getPendingSubmissions),
 );
 
 router.get(
@@ -139,6 +146,30 @@ router.delete(
   requirePermission('vendors:create'),
   validate({ params: vendorDocumentParamSchema }),
   asyncHandler(controller.deleteDocument),
+);
+
+router.post(
+  '/:id/approve-onboarding',
+  requireAuth,
+  requirePermission('vendors:approve'),
+  validate({ params: vendorIdParamSchema }),
+  asyncHandler(controller.approveOnboarding),
+);
+
+router.post(
+  '/:id/reject-onboarding',
+  requireAuth,
+  requirePermission('vendors:approve'),
+  validate({ params: vendorIdParamSchema }),
+  asyncHandler(controller.rejectOnboarding),
+);
+
+router.post(
+  '/:id/request-changes',
+  requireAuth,
+  requirePermission('vendors:approve'),
+  validate({ params: vendorIdParamSchema }),
+  asyncHandler(controller.requestChanges),
 );
 
 export default router;

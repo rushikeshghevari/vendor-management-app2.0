@@ -10,9 +10,12 @@ import type { MainStackParamList } from '@navigation/types';
 import { useGetRequirementsQuery } from '@modules/requirements';
 import { VENDOR_STATUS_BADGE_VARIANT, VENDOR_STATUS_LABEL, VENDOR_TYPE_LABEL } from '../components';
 import {
+  useApproveOnboardingMutation,
   useGetVendorByIdQuery,
   useInviteVendorMutation,
   useListVendorDocumentsQuery,
+  useRejectOnboardingMutation,
+  useRequestVendorChangesMutation,
   useUpdateVendorStatusMutation,
   useUploadVendorDocumentMutation,
   useVerifyVendorDocumentMutation,
@@ -60,8 +63,17 @@ export function VendorDetailsScreen({ route }: Props) {
   const [verifyDocument] = useVerifyVendorDocumentMutation();
   const [inviteVendor, { isLoading: isInviting }] = useInviteVendorMutation();
 
+  const [approveOnboarding, { isLoading: isApproving }] = useApproveOnboardingMutation();
+  const [rejectOnboarding, { isLoading: isRejecting }] = useRejectOnboardingMutation();
+  const [requestVendorChanges, { isLoading: isRequestingChanges }] = useRequestVendorChangesMutation();
+
   const [isBlacklistModalOpen, setIsBlacklistModalOpen] = useState(false);
   const [blacklistReason, setBlacklistReason] = useState('');
+  const [isRejectOnboardingModalOpen, setIsRejectOnboardingModalOpen] = useState(false);
+  const [rejectionReason, setRejectionReason] = useState('');
+  const [isRequestChangesModalOpen, setIsRequestChangesModalOpen] = useState(false);
+  const [changesRemarks, setChangesRemarks] = useState('');
+
   const [isUploadModalOpen, setIsUploadModalOpen] = useState(false);
   const [uploadType, setUploadType] = useState<VendorDocumentType>('GST_CERTIFICATE');
   const [uploadExpiryDate, setUploadExpiryDate] = useState<string | null>(null);
@@ -70,6 +82,45 @@ export function VendorDetailsScreen({ route }: Props) {
   const [inviteContactEmail, setInviteContactEmail] = useState('');
 
   const { data: requirementOptions } = useGetRequirementsQuery({ limit: 50, status: 'APPROVED' });
+
+  const handleApproveOnboarding = async () => {
+    try {
+      await approveOnboarding({ id: vendorId }).unwrap();
+      Alert.alert('Vendor Approved', 'Vendor profile has been approved and activated.');
+    } catch {
+      Alert.alert('Approval Failed', 'Could not approve vendor application.');
+    }
+  };
+
+  const handleRejectOnboarding = async () => {
+    if (!rejectionReason.trim()) {
+      Alert.alert('Reason Required', 'Please provide a reason for rejecting this vendor.');
+      return;
+    }
+    try {
+      await rejectOnboarding({ id: vendorId, reason: rejectionReason.trim() }).unwrap();
+      setIsRejectOnboardingModalOpen(false);
+      setRejectionReason('');
+      Alert.alert('Vendor Rejected', 'Vendor onboarding application has been rejected.');
+    } catch {
+      Alert.alert('Rejection Failed', 'Could not reject vendor application.');
+    }
+  };
+
+  const handleRequestChanges = async () => {
+    if (!changesRemarks.trim()) {
+      Alert.alert('Remarks Required', 'Please detail the requested changes.');
+      return;
+    }
+    try {
+      const res = await requestVendorChanges({ id: vendorId, remarks: changesRemarks.trim() }).unwrap();
+      setIsRequestChangesModalOpen(false);
+      setChangesRemarks('');
+      Alert.alert('Update Link Generated', `New vendor update link: ${res.portalUrl}`);
+    } catch {
+      Alert.alert('Action Failed', 'Could not generate update link.');
+    }
+  };
 
   if (isFetching && !vendor) {
     return (
@@ -241,6 +292,24 @@ export function VendorDetailsScreen({ route }: Props) {
         {(documents ?? []).length === 0 ? <Text className="text-xs text-neutral-400">No documents uploaded yet.</Text> : null}
 
         <View className="mb-2xl mt-lg">
+          {vendor.status === 'ONBOARDING_SUBMITTED' || vendor.status === 'UNDER_REVIEW' ? (
+            <Card className="mb-md border border-primary-200 bg-primary-50">
+              <Text className="mb-xs text-sm font-semibold text-primary-900">Accounts Onboarding Verification</Text>
+              <Text className="mb-md text-xs text-neutral-600">Review vendor details and documents before activating.</Text>
+              <View className="flex-row gap-x-xs">
+                <View className="flex-1">
+                  <Button label="Approve" variant="primary" onPress={() => void handleApproveOnboarding()} loading={isApproving} fullWidth />
+                </View>
+                <View className="flex-1">
+                  <Button label="Request Changes" variant="secondary" onPress={() => setIsRequestChangesModalOpen(true)} loading={isRequestingChanges} fullWidth />
+                </View>
+                <View className="flex-1">
+                  <Button label="Reject" variant="danger" onPress={() => setIsRejectOnboardingModalOpen(true)} loading={isRejecting} fullWidth />
+                </View>
+              </View>
+            </Card>
+          ) : null}
+
           {vendor.status === 'PENDING_VERIFICATION' || vendor.status === 'INACTIVE' ? (
             <Button label="Activate Vendor" onPress={() => void handleActivate()} loading={isUpdatingStatus} fullWidth />
           ) : null}
@@ -267,6 +336,20 @@ export function VendorDetailsScreen({ route }: Props) {
           ) : null}
         </View>
       </ScrollView>
+
+      <Modal visible={isRejectOnboardingModalOpen} onClose={() => setIsRejectOnboardingModalOpen(false)} title="Reject Vendor Onboarding">
+        <Input label="Rejection Reason" value={rejectionReason} onChangeText={setRejectionReason} multiline placeholder="Provide reason for rejecting..." />
+        <View className="mt-md">
+          <Button label="Confirm Rejection" variant="danger" onPress={() => void handleRejectOnboarding()} loading={isRejecting} fullWidth />
+        </View>
+      </Modal>
+
+      <Modal visible={isRequestChangesModalOpen} onClose={() => setIsRequestChangesModalOpen(false)} title="Request Changes from Vendor">
+        <Input label="Remarks for Vendor" value={changesRemarks} onChangeText={setChangesRemarks} multiline placeholder="List required corrections or missing documents..." />
+        <View className="mt-md">
+          <Button label="Generate Update Link" variant="primary" onPress={() => void handleRequestChanges()} loading={isRequestingChanges} fullWidth />
+        </View>
+      </Modal>
 
       <Modal visible={isBlacklistModalOpen} onClose={() => setIsBlacklistModalOpen(false)} title="Blacklist this vendor">
         <Input label="Reason" value={blacklistReason} onChangeText={setBlacklistReason} multiline />

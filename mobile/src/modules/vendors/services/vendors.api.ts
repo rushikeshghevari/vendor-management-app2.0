@@ -100,6 +100,60 @@ export const vendorsApi = baseApi.injectEndpoints({
       query: (data) => ({ url: `${VENDORS_URL}/check-existing`, method: 'POST', data }),
       transformResponse: (response: ApiSuccessResponse<VendorCheckResult>) => response.data,
     }),
+
+    getPendingSubmissions: builder.query<VendorDetail[], void>({
+      query: () => ({ url: `${VENDORS_URL}/submissions/pending`, method: 'GET' }),
+      transformResponse: (response: ApiSuccessResponse<VendorDetail[]>) => response.data,
+      providesTags: [{ type: 'Vendors', id: 'SUBMISSIONS_PENDING' }],
+    }),
+
+    approveOnboarding: builder.mutation<VendorDetail, { id: string }>({
+      query: ({ id }) => ({ url: `${VENDORS_URL}/${id}/approve-onboarding`, method: 'POST' }),
+      transformResponse: (response: ApiSuccessResponse<VendorDetail>) => response.data,
+      invalidatesTags: (_res, _err, { id }) => [
+        { type: 'Vendors', id },
+        { type: 'Vendors', id: 'LIST' },
+        { type: 'Vendors', id: 'SUBMISSIONS_PENDING' },
+      ],
+    }),
+
+    rejectOnboarding: builder.mutation<VendorDetail, { id: string; reason: string }>({
+      query: ({ id, reason }) => ({ url: `${VENDORS_URL}/${id}/reject-onboarding`, method: 'POST', data: { reason } }),
+      transformResponse: (response: ApiSuccessResponse<VendorDetail>) => response.data,
+      invalidatesTags: (_res, _err, { id }) => [
+        { type: 'Vendors', id },
+        { type: 'Vendors', id: 'LIST' },
+        { type: 'Vendors', id: 'SUBMISSIONS_PENDING' },
+      ],
+    }),
+
+    requestVendorChanges: builder.mutation<{ portalUrl: string; tokenExpiresAt: string }, { id: string; remarks: string }>({
+      query: ({ id, remarks }) => ({ url: `${VENDORS_URL}/${id}/request-changes`, method: 'POST', data: { remarks } }),
+      transformResponse: (response: ApiSuccessResponse<{ portalUrl: string; tokenExpiresAt: string }>) => response.data,
+      invalidatesTags: (_res, _err, { id }) => [
+        { type: 'Vendors', id },
+        { type: 'Vendors', id: 'SUBMISSIONS_PENDING' },
+      ],
+    }),
+
+    validateVendorPortalToken: builder.query<any, string>({
+      query: (token) => ({ url: `/vendor-portal/${token}`, method: 'GET' }),
+      transformResponse: (response: ApiSuccessResponse<any>) => response.data,
+    }),
+
+    submitVendorPortalOnboarding: builder.mutation<
+      { success: boolean; vendorCode: string; message: string },
+      { token: string; formData: FormData }
+    >({
+      query: ({ token, formData }) => ({
+        url: `/vendor-portal/${token}/submit`,
+        method: 'POST',
+        data: formData,
+        headers: { 'Content-Type': 'multipart/form-data' },
+      }),
+      transformResponse: (response: ApiSuccessResponse<{ success: boolean; vendorCode: string; message: string }>) =>
+        response.data,
+    }),
   }),
 });
 
@@ -113,4 +167,10 @@ export const {
   useUploadVendorDocumentMutation,
   useVerifyVendorDocumentMutation,
   useCheckExistingVendorMutation,
+  useGetPendingSubmissionsQuery,
+  useApproveOnboardingMutation,
+  useRejectOnboardingMutation,
+  useRequestVendorChangesMutation,
+  useValidateVendorPortalTokenQuery,
+  useSubmitVendorPortalOnboardingMutation,
 } = vendorsApi;

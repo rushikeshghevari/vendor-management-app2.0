@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Alert, Linking, Text, View } from 'react-native';
-import Pdf from 'react-native-pdf';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { Button, Loader, ScreenContainer } from '@components/index';
+import PdfComponent from './PdfComponent';
 import { describeError, downloadAttachmentToCache, toOpenableUri } from '@utils/index';
 import type { MainStackParamList } from '@navigation/types';
 
@@ -109,7 +109,7 @@ export function PdfViewerScreen({ route }: Props) {
 
   return (
     <ScreenContainer title={originalName} showBack scrollable={false}>
-      <Pdf
+      <PdfComponent
         source={{ uri: localUri ?? '', cache: true }}
         style={{ flex: 1 }}
         fitPolicy={0}

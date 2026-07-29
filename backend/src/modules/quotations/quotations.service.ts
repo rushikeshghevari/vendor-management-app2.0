@@ -1156,11 +1156,15 @@ export class QuotationsService {
   ): Promise<{ portalUrl: string; tokenExpiresAt: Date }> {
     const quotation = await Quotation.findOne({ _id: id, isDeleted: false }).exec();
     if (!quotation) throw ApiError.notFound('Quotation not found');
-    if (quotation.status !== QuotationStatus.Finalized) {
-      throw ApiError.badRequest('Vendor links can only be generated for finalized quotations');
+    if (
+      quotation.status !== QuotationStatus.Finalized &&
+      quotation.status !== QuotationStatus.Approved &&
+      quotation.status !== QuotationStatus.Selected
+    ) {
+      throw ApiError.badRequest('Vendor links can only be generated for finalized or approved quotations');
     }
-    if (!quotation.vendor && !input?.vendorId) {
-      throw ApiError.badRequest('Vendor link cannot be generated before a vendor is linked');
+    if (input.type === 'UPDATE' && !quotation.vendor && !input?.vendorId) {
+      throw ApiError.badRequest('Vendor link cannot be generated before an existing vendor is specified for an update');
     }
 
     let vendorId: Types.ObjectId | null = quotation.vendor ? new Types.ObjectId(quotation.vendor.toString()) : null;
@@ -1187,6 +1191,14 @@ export class QuotationsService {
       type: input.type === 'UPDATE' ? OnboardingTokenType.Update : OnboardingTokenType.Onboarding,
       expiresAt,
       issuedBy: actorId,
+    });
+    logger.debug('Vendor registration link generated', {
+      tokenFingerprint: `${rawToken.slice(0, 6)}…${rawToken.slice(-4)}`,
+      tokenHash: hashToken(rawToken).slice(0, 12),
+      quotationId: quotation._id.toString(),
+      expiresAt,
+      used: false,
+      revokedAt: null,
     });
     await this.recordActivity(
       ActivityAction.StatusChanged,

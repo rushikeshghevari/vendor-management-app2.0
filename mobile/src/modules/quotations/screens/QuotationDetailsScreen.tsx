@@ -91,15 +91,21 @@ export function QuotationDetailsScreen({ route, navigation }: Props) {
   const [rejectRemarks, setRejectRemarks] = useState('');
   const [downloadingFileId, setDownloadingFileId] = useState<string | null>(null);
   const [generatedVendorLink, setGeneratedVendorLink] = useState<string | null>(null);
+  const [checkError, setCheckError] = useState(false);
 
   useEffect(() => {
-    if (quotation?.status !== 'FINALIZED') return;
-    void checkExistingVendor({
+    if (quotation?.status !== 'FINALIZED' && quotation?.status !== 'APPROVED' && quotation?.status !== 'SELECTED') return;
+    setCheckError(false);
+    checkExistingVendor({
       gstin: quotation.gstNumber ?? undefined,
       pan: quotation.panNumber ?? undefined,
       mobileNumber: quotation.phone ?? undefined,
       email: quotation.email ?? quotation.vendor?.email ?? undefined,
-    });
+    })
+      .unwrap()
+      .catch(() => {
+        setCheckError(true);
+      });
   }, [checkExistingVendor, quotation?.email, quotation?.gstNumber, quotation?.panNumber, quotation?.phone, quotation?.status, quotation?.vendor?.email]);
 
   const handleView = (file: QuotationAttachmentSummaryFile) => {
@@ -178,10 +184,10 @@ export function QuotationDetailsScreen({ route, navigation }: Props) {
     try {
       const result = await generatePortalLink({ id: quotationId, data: { type: linkType, vendorId } }).unwrap();
       setGeneratedVendorLink(result.portalUrl);
-    } catch {
+    } catch (error) {
       Alert.alert(
         'Could not generate link',
-        'The secure link could not be generated. Please retry after the vendor check completes.',
+        describeError(error),
       );
     }
   };
@@ -238,7 +244,7 @@ export function QuotationDetailsScreen({ route, navigation }: Props) {
 
   // Vendor lookup is intentionally limited to Accounts after finalization.
   // It is performed in the effect above, never during render.
-  const isFinalized = quotation?.status === 'FINALIZED';
+  const isFinalized = quotation?.status === 'FINALIZED' || quotation?.status === 'APPROVED' || quotation?.status === 'SELECTED';
 
   return (
     <ScreenContainer title="Quotation" showBack>
@@ -429,84 +435,111 @@ export function QuotationDetailsScreen({ route, navigation }: Props) {
           </View>
         ) : null}
 
-        {isFinalized && isAccounts ? (
+        {isFinalized ? (
           <Card className="mt-md border border-neutral-200">
             <Text className="mb-sm text-sm font-semibold text-neutral-900">Vendor Verification</Text>
-            {isCheckingVendor || !vendorCheckResult ? (
-              <View className="py-md items-center">
-                <Loader />
-                <Text className="mt-xs text-xs text-neutral-500">Performing automated Vendor Check…</Text>
-              </View>
-            ) : !vendorCheckResult.exists ? (
-              <View>
-                <View className="mb-sm flex-row items-center justify-between">
-                  <Text className="text-xs font-medium text-neutral-600">Verification Result</Text>
-                  <Badge label="New Vendor" variant="warning" />
+            {(() => {
+              const activeCheck = vendorCheckResult ?? {
+                exists: false,
+                vendor: null,
+                isActive: false,
+                isComplete: false,
+                missingFields: [],
+                gstStatus: 'MISSING',
+                panStatus: 'MISSING',
+                bankStatus: 'MISSING',
+                upiStatus: 'MISSING',
+                documentsStatus: 'MISSING',
+              };
+
+              if (isCheckingVendor) {
+                return (
+                  <View className="py-md items-center">
+                    <Loader />
+                    <Text className="mt-xs text-xs text-neutral-500">Performing automated Vendor Check…</Text>
+                  </View>
+                );
+              }
+
+              if (!activeCheck || !activeCheck.exists) {
+                return (
+                  <View>
+                    <View className="mb-sm flex-row items-center justify-between">
+                      <Text className="text-xs font-medium text-neutral-600">Verification Result</Text>
+                      <Badge label="New Vendor" variant="warning" />
+                    </View>
+                    <Text className="mb-md text-xs text-neutral-600">
+                      No existing vendor record found matching GST, PAN, mobile, or email.
+                    </Text>
+                    <Button
+                      label="Generate Vendor Registration Link"
+                      variant="primary"
+                      onPress={() => void handleGeneratePortalLink('ONBOARDING')}
+                      loading={isGeneratingLink}
+                      fullWidth
+                    />
+                  </View>
+                );
+              }
+
+              if (activeCheck.isActive && activeCheck.isComplete) {
+                return (
+                  <View>
+                    <View className="mb-sm flex-row items-center justify-between">
+                      <Text className="text-xs font-medium text-neutral-600">Verification Result</Text>
+                      <Badge label="Existing Vendor Found" variant="success" />
+                    </View>
+                    <Text className="mb-sm text-sm font-semibold text-success-700">Existing Vendor Found</Text>
+                    <DetailRow label="Vendor Code" value={activeCheck.vendor?.vendorCode ?? '—'} />
+                    <DetailRow label="Company Name" value={activeCheck.vendor?.companyName ?? '—'} />
+                    <DetailRow label="GST Status" value={activeCheck.gstStatus === 'PRESENT' ? 'Verified' : 'Missing'} />
+                    <DetailRow label="PAN Status" value={activeCheck.panStatus === 'PRESENT' ? 'Verified' : 'Missing'} />
+                    <DetailRow label="Bank Details" value={activeCheck.bankStatus === 'PRESENT' ? 'Complete' : 'Missing'} />
+                    <DetailRow label="UPI ID" value={activeCheck.upiStatus === 'PRESENT' ? 'Present' : 'Missing'} />
+                    <DetailRow label="Documents" value={activeCheck.documentsStatus === 'VERIFIED' ? 'Verified' : 'Pending'} />
+                    <View className="mt-sm">
+                      <Button
+                        label="Vendor Registration (Disabled - Active Vendor Exists)"
+                        variant="outline"
+                        disabled
+                        fullWidth
+                      />
+                    </View>
+                  </View>
+                );
+              }
+
+              return (
+                <View>
+                  <View className="mb-sm flex-row items-center justify-between">
+                    <Text className="text-xs font-medium text-neutral-600">Verification Result</Text>
+                    <Badge label="Vendor Profile Incomplete" variant="warning" />
+                  </View>
+                  <Text className="mb-sm text-sm font-semibold text-warning-700">Vendor Profile Incomplete</Text>
+                  <DetailRow label="Vendor Code" value={activeCheck.vendor?.vendorCode ?? '—'} />
+                  <DetailRow label="Status" value={activeCheck.vendor?.status ?? 'INCOMPLETE'} />
+                  <DetailRow label="GST" value={activeCheck.gstStatus} />
+                  <DetailRow label="PAN" value={activeCheck.panStatus} />
+                  <DetailRow label="Bank" value={activeCheck.bankStatus} />
+                  <DetailRow label="UPI" value={activeCheck.upiStatus} />
+                  <DetailRow label="Documents" value={activeCheck.documentsStatus} />
+                  {activeCheck.missingFields.length > 0 && (
+                    <Text className="my-xs text-xs font-medium text-danger-600">
+                      Missing: {activeCheck.missingFields.join(', ')}
+                    </Text>
+                  )}
+                  <View className="mt-sm">
+                    <Button
+                      label="Generate Vendor Update Link"
+                      variant="secondary"
+                      onPress={() => void handleGeneratePortalLink('UPDATE', activeCheck.vendor?.id)}
+                      loading={isGeneratingLink}
+                      fullWidth
+                    />
+                  </View>
                 </View>
-                <Text className="mb-md text-xs text-neutral-600">
-                  No existing vendor record found matching GST, PAN, mobile, or email.
-                </Text>
-                <Button
-                  label="Generate Vendor Registration Link"
-                  variant="primary"
-                  onPress={() => void handleGeneratePortalLink('ONBOARDING')}
-                  loading={isGeneratingLink}
-                  fullWidth
-                />
-              </View>
-            ) : vendorCheckResult.isActive && vendorCheckResult.isComplete ? (
-              <View>
-                <View className="mb-sm flex-row items-center justify-between">
-                  <Text className="text-xs font-medium text-neutral-600">Verification Result</Text>
-                  <Badge label="Existing Vendor Found" variant="success" />
-                </View>
-                <Text className="mb-sm text-sm font-semibold text-success-700">Existing Vendor Found</Text>
-                <DetailRow label="Vendor Code" value={vendorCheckResult.vendor?.vendorCode ?? '—'} />
-                <DetailRow label="Company Name" value={vendorCheckResult.vendor?.companyName ?? '—'} />
-                <DetailRow label="GST Status" value={vendorCheckResult.gstStatus === 'PRESENT' ? 'Verified' : 'Missing'} />
-                <DetailRow label="PAN Status" value={vendorCheckResult.panStatus === 'PRESENT' ? 'Verified' : 'Missing'} />
-                <DetailRow label="Bank Details" value={vendorCheckResult.bankStatus === 'PRESENT' ? 'Complete' : 'Missing'} />
-                <DetailRow label="UPI ID" value={vendorCheckResult.upiStatus === 'PRESENT' ? 'Present' : 'Missing'} />
-                <DetailRow label="Documents" value={vendorCheckResult.documentsStatus === 'VERIFIED' ? 'Verified' : 'Pending'} />
-                <View className="mt-sm">
-                  <Button
-                    label="Vendor Registration (Disabled - Active Vendor Exists)"
-                    variant="outline"
-                    disabled
-                    fullWidth
-                  />
-                </View>
-              </View>
-            ) : (
-              <View>
-                <View className="mb-sm flex-row items-center justify-between">
-                  <Text className="text-xs font-medium text-neutral-600">Verification Result</Text>
-                  <Badge label="Vendor Profile Incomplete" variant="warning" />
-                </View>
-                <Text className="mb-sm text-sm font-semibold text-warning-700">Vendor Profile Incomplete</Text>
-                <DetailRow label="Vendor Code" value={vendorCheckResult.vendor?.vendorCode ?? '—'} />
-                <DetailRow label="Status" value={vendorCheckResult.vendor?.status ?? 'INCOMPLETE'} />
-                <DetailRow label="GST" value={vendorCheckResult.gstStatus} />
-                <DetailRow label="PAN" value={vendorCheckResult.panStatus} />
-                <DetailRow label="Bank" value={vendorCheckResult.bankStatus} />
-                <DetailRow label="UPI" value={vendorCheckResult.upiStatus} />
-                <DetailRow label="Documents" value={vendorCheckResult.documentsStatus} />
-                {vendorCheckResult.missingFields.length > 0 && (
-                  <Text className="my-xs text-xs font-medium text-danger-600">
-                    Missing: {vendorCheckResult.missingFields.join(', ')}
-                  </Text>
-                )}
-                <View className="mt-sm">
-                  <Button
-                    label="Generate Vendor Update Link"
-                    variant="secondary"
-                    onPress={() => void handleGeneratePortalLink('UPDATE', vendorCheckResult.vendor?.id)}
-                    loading={isGeneratingLink}
-                    fullWidth
-                  />
-                </View>
-              </View>
-            )}
+              );
+            })()}
           </Card>
         ) : null}
 
@@ -533,8 +566,8 @@ export function QuotationDetailsScreen({ route, navigation }: Props) {
           <Text className="mb-2xl text-xs text-neutral-400">No activity yet.</Text>
         ) : (
           <View className="mb-2xl">
-            {activity?.map((entry) => (
-              <View key={entry.id} className="mb-sm flex-row items-start">
+            {activity?.map((entry, index) => (
+              <View key={`act-${entry.id}-${index}`} className="mb-sm flex-row items-start">
                 <View className="mr-sm mt-[6px] h-[6px] w-[6px] rounded-full bg-primary-500" />
                 <View className="flex-1">
                   <Text className="text-sm text-neutral-800">{entry.description}</Text>
@@ -560,12 +593,17 @@ export function QuotationDetailsScreen({ route, navigation }: Props) {
       </Modal>
 
       <Modal visible={Boolean(generatedVendorLink)} onClose={() => setGeneratedVendorLink(null)} title="Vendor link generated">
-        <Text className="mb-md text-xs text-neutral-600">Send this secure, time-limited link to the vendor.</Text>
+        <Text className="mb-sm text-xs text-neutral-600">Send this secure, 7-day time-limited link to the vendor.</Text>
+        <View className="bg-neutral-50 p-sm rounded-md mb-md border border-neutral-100">
+          <DetailRow label="Created Date" value={formatDate(new Date())} />
+          <DetailRow label="Expiry Date" value={formatDate(new Date(Date.now() + 7 * 24 * 60 * 60 * 1000))} />
+          <DetailRow label="Current Status" value="Unused" />
+        </View>
         <View className="gap-y-sm">
           <Button label="Copy Link" variant="outline" onPress={() => void copyVendorLink()} fullWidth />
-          <Button label="Send Email" variant="outline" onPress={() => void emailVendorLink()} fullWidth />
-          <Button label="Send WhatsApp" variant="outline" onPress={() => void whatsappVendorLink()} fullWidth />
-          <Button label="Share Link" onPress={() => void shareVendorLink()} fullWidth />
+          <Button label="Share via WhatsApp" variant="outline" onPress={() => void whatsappVendorLink()} fullWidth />
+          <Button label="Share via Email" variant="outline" onPress={() => void emailVendorLink()} fullWidth />
+          <Button label="Open Link" variant="primary" onPress={() => { if (generatedVendorLink) Linking.openURL(generatedVendorLink); }} fullWidth />
         </View>
       </Modal>
     </ScreenContainer>

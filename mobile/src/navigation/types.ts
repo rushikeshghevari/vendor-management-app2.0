@@ -105,17 +105,11 @@ export type MainStackParamList = {
 
 export type RootStackParamList = {
   Auth: undefined;
-  // Rendered instead of `Main` whenever `state.auth.user.mustChangePassword`
-  // is true — a temporary-password login (new account or admin password
-  // reset) must clear it before the Dashboard becomes reachable at all.
-  // See `RootNavigator.tsx`.
   SetNewPassword: undefined;
   Main: undefined;
-  // Vendor Portal — mounted alongside `Auth`/`Main` rather than nested
-  // inside either, since a vendor session is independent of the staff one
-  // (see `RootNavigator.tsx`'s own doc comment).
   VendorAuth: undefined;
   VendorMain: undefined;
+  VendorRegister: { token: string };
 };
 
 declare global {

@@ -36,4 +36,28 @@ router.get(
   asyncHandler(controller.getDirectorPendingRequirements),
 );
 
+router.get(
+  '/department/summary',
+  requireAuth,
+  asyncHandler(controller.getDepartmentSummary),
+);
+
+router.get(
+  '/accounts/summary',
+  requireAuth,
+  asyncHandler(controller.getAccountsSummary),
+);
+
+router.get(
+  '/approved-quotations',
+  requireAuth,
+  asyncHandler(controller.getApprovedQuotations),
+);
+
+router.get(
+  '/activities',
+  requireAuth,
+  asyncHandler(controller.getRecentActivities),
+);
+
 export default router;

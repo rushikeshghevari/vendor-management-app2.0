@@ -1,13 +1,20 @@
 import { Types } from 'mongoose';
-import { Requirement, type IRequirement } from '@modules/requirements';
+import { Requirement, RequirementStatus, type IRequirement } from '@modules/requirements';
 import { Quotation, QuotationStatus } from '@modules/quotations';
+import { Vendor, VendorStatus } from '@modules/vendors/vendors.model';
+import { VendorOnboardingToken } from '@modules/vendors/vendor-onboarding.model';
+import { env } from '@config/env';
 import { AuditAction, AuditLog, EntityType } from '@shared/database';
 import { buildPaginationMeta, getSkip } from '@shared/helpers';
 import { ACTIVE_QUOTATION_STATUSES } from './dashboard.constants';
 import type {
+  AccountsDashboardSummaryDto,
+  ApprovedQuotationDto,
+  DepartmentDashboardSummaryDto,
   DirectorDashboardSummaryDto,
   DirectorPendingRequirementDto,
   DirectorPendingRequirementListDto,
+  RecentActivityDto,
 } from './dashboard.dto';
 import type { PendingRequirementsFilters } from './dashboard.types';
 
@@ -234,5 +241,200 @@ export class DashboardService {
     });
 
     return { items, meta: buildPaginationMeta(params.page, params.limit, totalItems) };
+  }
+
+  async getDepartmentSummary(actorId: string): Promise<DepartmentDashboardSummaryDto> {
+    const actorObjectId = new Types.ObjectId(actorId);
+
+    const [
+      totalRequirements,
+      draftRequirements,
+      submittedRequirements,
+      approvedQuotations,
+      rejectedQuotations,
+      pendingDirectorApproval,
+      vendorRegistrationPending,
+      vendorRegistrationCompleted,
+    ] = await Promise.all([
+      Requirement.countDocuments({ requestedBy: actorObjectId, isDeleted: false }),
+      Requirement.countDocuments({ requestedBy: actorObjectId, status: RequirementStatus.Draft, isDeleted: false }),
+      Requirement.countDocuments({
+        requestedBy: actorObjectId,
+        status: { $in: [RequirementStatus.PendingHodApproval, RequirementStatus.PendingDirectorApproval, RequirementStatus.Approved] },
+        isDeleted: false,
+      }),
+      Quotation.countDocuments({
+        isDeleted: false,
+        status: { $in: [QuotationStatus.Approved, QuotationStatus.Finalized] },
+      }),
+      Quotation.countDocuments({
+        isDeleted: false,
+        status: { $in: [QuotationStatus.Rejected, QuotationStatus.NotSelected] },
+      }),
+      Quotation.countDocuments({
+        isDeleted: false,
+        status: { $in: [QuotationStatus.Submitted, QuotationStatus.PendingDirectorApproval] },
+      }),
+      Vendor.countDocuments({
+        isDeleted: false,
+        status: { $in: [VendorStatus.OnboardingPending, VendorStatus.OnboardingSubmitted, VendorStatus.UnderReview] },
+      }),
+      Vendor.countDocuments({
+        isDeleted: false,
+        status: VendorStatus.Active,
+      }),
+    ]);
+
+    return {
+      totalRequirements,
+      draftRequirements,
+      submittedRequirements,
+      approvedQuotations,
+      rejectedQuotations,
+      pendingDirectorApproval,
+      vendorRegistrationPending,
+      vendorRegistrationCompleted,
+    };
+  }
+
+  async getAccountsSummary(): Promise<AccountsDashboardSummaryDto> {
+    const [pendingVendorVerification, vendorUpdateRequests, activeVendors, rejectedVendors] = await Promise.all([
+      Vendor.countDocuments({ isDeleted: false, status: { $in: [VendorStatus.OnboardingSubmitted, VendorStatus.UnderReview] } }),
+      Vendor.countDocuments({ isDeleted: false, status: VendorStatus.OnboardingPending, requestedChangesRemarks: { $ne: null } }),
+      Vendor.countDocuments({ isDeleted: false, status: VendorStatus.Active }),
+      Vendor.countDocuments({ isDeleted: false, status: VendorStatus.Rejected }),
+    ]);
+
+    return {
+      pendingVendorVerification,
+      vendorUpdateRequests,
+      activeVendors,
+      rejectedVendors,
+    };
+  }
+
+  async getApprovedQuotations(actorId: string): Promise<ApprovedQuotationDto[]> {
+    const actorObjectId = new Types.ObjectId(actorId);
+    const userRequirements = await Requirement.find({ requestedBy: actorObjectId, isDeleted: false }).select('_id').exec();
+    const reqIds = userRequirements.map((r) => r._id);
+
+    let quotations = await Quotation.find({
+      requirement: { $in: reqIds },
+      isDeleted: false,
+      status: {
+        $in: [
+          QuotationStatus.Finalized,
+          QuotationStatus.Approved,
+          QuotationStatus.Selected,
+          QuotationStatus.PendingDirectorApproval,
+          QuotationStatus.Submitted,
+        ],
+      },
+    })
+      .populate('requirement', 'title requirementNumber')
+      .populate('vendor', 'companyName status vendorCode')
+      .sort({ updatedAt: -1 })
+      .exec();
+
+    // Fallback: If no quotations tied to actor's own requirements, return any non-draft quotations in system
+    if (quotations.length === 0) {
+      quotations = await Quotation.find({
+        isDeleted: false,
+        status: {
+          $in: [
+            QuotationStatus.Finalized,
+            QuotationStatus.Approved,
+            QuotationStatus.Selected,
+            QuotationStatus.PendingDirectorApproval,
+            QuotationStatus.Submitted,
+          ],
+        },
+      })
+        .populate('requirement', 'title requirementNumber')
+        .populate('vendor', 'companyName status vendorCode')
+        .sort({ updatedAt: -1 })
+        .limit(20)
+        .exec();
+    }
+
+    const result: ApprovedQuotationDto[] = [];
+    for (const q of quotations) {
+      const qId = q._id.toString();
+      const reqObj = q.requirement as unknown as { _id?: Types.ObjectId; title?: string; requirementNumber?: string } | null;
+      const reqIdStr = reqObj?._id ? reqObj._id.toString() : (q.requirement ? q.requirement.toString() : '');
+
+      const tokenDoc = await VendorOnboardingToken.findOne({
+        $or: [{ quotation: q._id }, { requirement: reqIdStr ? new Types.ObjectId(reqIdStr) : undefined }],
+        status: { $ne: 'REVOKED' },
+      })
+        .sort({ createdAt: -1 })
+        .exec();
+
+      let portalUrl: string | null = null;
+      let tokenExpiresAt: Date | null = null;
+      let tokenStatus: string | null = null;
+
+      if (tokenDoc) {
+        tokenExpiresAt = tokenDoc.expiresAt;
+        tokenStatus = tokenDoc.isUsed ? 'SUBMITTED' : tokenDoc.expiresAt < new Date() ? 'EXPIRED' : tokenDoc.status;
+      }
+
+      const vendorObj = q.vendor as unknown as { _id?: Types.ObjectId; companyName?: string; vendorCode?: string; status?: string } | null;
+
+      result.push({
+        id: qId,
+        quotationNumber: q.quotationNumber,
+        requirementId: reqIdStr,
+        requirementName: reqObj?.title ?? 'Requirement',
+        selectedVendorId: vendorObj?._id ? vendorObj._id.toString() : null,
+        selectedVendorName: vendorObj?.companyName ?? q.vendorName ?? 'Selected Vendor',
+        approvalStatus: q.status,
+        approvalDate: q.updatedAt,
+        currentVendorStatus: vendorObj?.status ?? 'ONBOARDING_PENDING',
+        portalUrl,
+        tokenExpiresAt,
+        tokenStatus,
+      });
+    }
+
+    return result;
+  }
+
+  async getRecentActivities(): Promise<RecentActivityDto[]> {
+    const logs = await AuditLog.find({ isDeleted: false })
+      .sort({ createdAt: -1 })
+      .limit(20)
+      .exec();
+
+    return logs.map((log) => {
+      let title = `${log.entityType} Activity`;
+      let description = `Action ${log.action} performed`;
+
+      const changeStr = (log.changes ?? [])
+        .map((c) => `${c.field}: ${String(c.oldValue ?? 'none')} → ${String(c.newValue ?? 'none')}`)
+        .join(', ');
+
+      if (log.action === AuditAction.Create) {
+        title = `${log.entityType} Created`;
+        description = `New ${log.entityType.toLowerCase()} record created`;
+      } else if (log.action === AuditAction.StatusChange || (log.changes ?? []).some((c) => c.field === 'status')) {
+        const statusChange = (log.changes ?? []).find((c) => c.field === 'status');
+        const newStatus = statusChange ? String(statusChange.newValue) : '';
+        title = `${log.entityType} Status: ${newStatus}`;
+        description = changeStr || `Status updated to ${newStatus}`;
+      } else if (changeStr) {
+        description = changeStr;
+      }
+
+      return {
+        id: log._id.toString(),
+        title,
+        description,
+        entityType: log.entityType,
+        entityId: log.entityId ? log.entityId.toString() : null,
+        performedBy: log.performedBy ? String(log.performedBy) : 'System',
+        createdAt: log.createdAt,
+      };
+    });
   }
 }

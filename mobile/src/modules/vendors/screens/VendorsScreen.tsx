@@ -17,10 +17,11 @@ const SEARCH_DEBOUNCE_MS = 350;
 
 const STATUS_FILTERS: { label: string; value: VendorStatus | undefined }[] = [
   { label: 'All', value: undefined },
-  { label: 'Pending', value: 'PENDING_VERIFICATION' },
+  { label: 'Submitted', value: 'ONBOARDING_SUBMITTED' },
+  { label: 'Pending', value: 'ONBOARDING_PENDING' },
   { label: 'Active', value: 'ACTIVE' },
-  { label: 'Inactive', value: 'INACTIVE' },
-  { label: 'Blacklisted', value: 'BLACKLISTED' },
+  { label: 'Rejected', value: 'REJECTED' },
+  { label: 'Blacklisted', value: 'BLOCKED' },
 ];
 
 /** Vendor directory (the "Vendors" bottom tab) — search + status filter + infinite scroll, same pattern as `RequirementsScreen`. Real data — replaces the earlier `PlaceholderScreen` now that `backend/src/modules/vendors` has real routes. */

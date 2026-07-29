@@ -87,3 +87,46 @@ export interface DirectorPendingRequirementListResult {
     hasPrevPage: boolean;
   };
 }
+
+export interface DepartmentDashboardSummary {
+  totalRequirements: number;
+  draftRequirements: number;
+  submittedRequirements: number;
+  approvedQuotations: number;
+  rejectedQuotations: number;
+  pendingDirectorApproval: number;
+  vendorRegistrationPending: number;
+  vendorRegistrationCompleted: number;
+}
+
+export interface AccountsDashboardSummary {
+  pendingVendorVerification: number;
+  vendorUpdateRequests: number;
+  activeVendors: number;
+  rejectedVendors: number;
+}
+
+export interface ApprovedQuotation {
+  id: string;
+  quotationNumber: string;
+  requirementId: string;
+  requirementName: string;
+  selectedVendorId: string | null;
+  selectedVendorName: string;
+  approvalStatus: string;
+  approvalDate: string | null;
+  currentVendorStatus: string;
+  portalUrl: string | null;
+  tokenExpiresAt: string | null;
+  tokenStatus: string | null;
+}
+
+export interface RecentActivity {
+  id: string;
+  title: string;
+  description: string;
+  entityType: string;
+  entityId: string | null;
+  performedBy: string;
+  createdAt: string;
+}

@@ -27,6 +27,8 @@ import { Vendor, VendorStatus, type IVendor } from './vendors.model';
 import { VendorDocument, VendorDocumentVerificationStatus, type IVendorDocument } from './vendor-document.model';
 import { VendorOnboardingToken, OnboardingTokenType } from './vendor-onboarding.model';
 import type { VendorListFilters } from './vendors.types';
+import { NotificationsService } from '@modules/notifications/notifications.service';
+import { NotificationPriority, NotificationType } from '@modules/notifications/notifications.model';
 
 export interface VendorCheckResultDto {
   exists: boolean;
@@ -140,6 +142,8 @@ function toDetailDto(doc: IVendor, documents: IVendorDocument[]): VendorDetailDt
  * record — see that service's own doc comment for how the two connect.
  */
 export class VendorsService {
+  private readonly notificationsService = new NotificationsService();
+
   async list(filters: VendorListFilters): Promise<VendorListResponseDto> {
     const filter: QueryFilter<IVendor> = { isDeleted: false };
     if (filters.status) {
@@ -498,5 +502,98 @@ export class VendorsService {
       performedBy: actorId,
       status: LogStatus.Success,
     });
+  }
+
+  async getPendingSubmissions(): Promise<VendorSummaryDto[]> {
+    const docs = await Vendor.find({
+      isDeleted: false,
+      status: { $in: [VendorStatus.OnboardingSubmitted, VendorStatus.UnderReview] },
+    })
+      .sort({ updatedAt: -1 })
+      .exec();
+    return docs.map(toSummaryDto);
+  }
+
+  async approveOnboarding(actorId: string, vendorId: string): Promise<VendorDetailDto> {
+    const doc = await Vendor.findOne({ _id: vendorId, isDeleted: false }).exec();
+    if (!doc) throw ApiError.notFound('Vendor not found');
+
+    const previousStatus = doc.status;
+    doc.status = VendorStatus.Active;
+    doc.approvedBy = new Types.ObjectId(actorId);
+    doc.approvedDate = new Date();
+
+    await doc.save();
+
+    await this.audit(AuditAction.StatusChange, doc._id, actorId, [
+      { field: 'status', oldValue: previousStatus, newValue: VendorStatus.Active },
+    ]);
+
+    // Send Notification to issuer/Dept User
+    if (doc.createdBy) {
+      await this.notificationsService.notify({
+        userId: doc.createdBy.toString(),
+        type: NotificationType.VendorApproved,
+        templateData: { vendorName: doc.companyName },
+        entityType: EntityType.Vendor,
+        entityId: doc._id,
+        priority: NotificationPriority.High,
+        metadata: { vendorId: doc._id.toString(), vendorName: doc.companyName, status: VendorStatus.Active },
+      }).catch((err) => logger.error('Failed to send vendor approved notification', err));
+    }
+
+    return this.getById(vendorId);
+  }
+
+  async rejectOnboarding(actorId: string, vendorId: string, reason: string): Promise<VendorDetailDto> {
+    if (!reason?.trim()) throw ApiError.badRequest('Rejection reason is required');
+
+    const doc = await Vendor.findOne({ _id: vendorId, isDeleted: false }).exec();
+    if (!doc) throw ApiError.notFound('Vendor not found');
+
+    const previousStatus = doc.status;
+    doc.status = VendorStatus.Rejected;
+    doc.rejectionReason = reason.trim();
+
+    await doc.save();
+
+    await this.audit(AuditAction.StatusChange, doc._id, actorId, [
+      { field: 'status', oldValue: previousStatus, newValue: VendorStatus.Rejected },
+      { field: 'rejectionReason', oldValue: null, newValue: reason.trim() },
+    ]);
+
+    return this.getById(vendorId);
+  }
+
+  async requestChanges(actorId: string, vendorId: string, remarks: string): Promise<{ portalUrl: string; tokenExpiresAt: Date }> {
+    if (!remarks?.trim()) throw ApiError.badRequest('Remarks detailing requested changes are required');
+
+    const doc = await Vendor.findOne({ _id: vendorId, isDeleted: false }).exec();
+    if (!doc) throw ApiError.notFound('Vendor not found');
+
+    doc.status = VendorStatus.OnboardingPending;
+    doc.requestedChangesRemarks = remarks.trim();
+    await doc.save();
+
+    const rawToken = crypto.randomBytes(32).toString('base64url');
+    const expiresAt = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000);
+
+    await VendorOnboardingToken.create({
+      tokenHash: hashToken(rawToken),
+      vendor: doc._id,
+      type: OnboardingTokenType.Update,
+      expiresAt,
+      issuedBy: actorId,
+    });
+
+    await this.audit(AuditAction.StatusChange, doc._id, actorId, [
+      { field: 'status', oldValue: doc.status, newValue: VendorStatus.OnboardingPending },
+      { field: 'requestedChangesRemarks', oldValue: null, newValue: remarks.trim() },
+    ]);
+
+    return {
+      portalUrl: `${env.CLIENT_URL}/vendor-portal/${rawToken}`,
+      tokenExpiresAt: expiresAt,
+    };
   }
 }

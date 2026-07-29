@@ -119,4 +119,33 @@ export class VendorsController {
     await this.vendorsService.deleteDocument(req.user.id, id, documentId);
     res.status(200).json(new ApiResponse(200, null, 'Document removed successfully'));
   };
+
+  getPendingSubmissions = async (req: Request, res: Response): Promise<void> => {
+    if (!req.user) throw ApiError.unauthorized();
+    const result = await this.vendorsService.getPendingSubmissions();
+    res.status(200).json(new ApiResponse(200, result));
+  };
+
+  approveOnboarding = async (req: Request, res: Response): Promise<void> => {
+    if (!req.user) throw ApiError.unauthorized();
+    const { id } = req.params as unknown as VendorIdParam;
+    const vendor = await this.vendorsService.approveOnboarding(req.user.id, id);
+    res.status(200).json(new ApiResponse(200, vendor, 'Vendor approved and activated successfully'));
+  };
+
+  rejectOnboarding = async (req: Request, res: Response): Promise<void> => {
+    if (!req.user) throw ApiError.unauthorized();
+    const { id } = req.params as unknown as VendorIdParam;
+    const { reason } = req.body as { reason: string };
+    const vendor = await this.vendorsService.rejectOnboarding(req.user.id, id, reason);
+    res.status(200).json(new ApiResponse(200, vendor, 'Vendor onboarding rejected'));
+  };
+
+  requestChanges = async (req: Request, res: Response): Promise<void> => {
+    if (!req.user) throw ApiError.unauthorized();
+    const { id } = req.params as unknown as VendorIdParam;
+    const { remarks } = req.body as { remarks: string };
+    const result = await this.vendorsService.requestChanges(req.user.id, id, remarks);
+    res.status(200).json(new ApiResponse(200, result, 'Vendor update link generated'));
+  };
 }

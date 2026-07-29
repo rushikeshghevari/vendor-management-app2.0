@@ -16,6 +16,8 @@ import { reportsRouter } from './reports';
 import { notificationsRouter } from './notifications';
 import { settingsRouter } from './settings';
 
+import { vendorPortalRouter } from './vendors/vendor-portal.routes';
+
 /**
  * Aggregates every feature module's router under its own base path and
  * mounts the result once in `app.ts` (`app.use(env.API_PREFIX, moduleRouter)`).
@@ -36,6 +38,7 @@ moduleRouter.use('/director', directorRouter);
 // (Express tries routers in mount order). See `vendor-account.routes.ts`'s
 // own doc comment for why this is a sibling router rather than a merge.
 moduleRouter.use('/vendors', vendorsRouter);
+moduleRouter.use('/vendor-portal', vendorPortalRouter);
 moduleRouter.use('/purchase-orders', purchaseOrdersRouter);
 moduleRouter.use('/grn', grnRouter);
 moduleRouter.use('/invoices', invoicesRouter);
