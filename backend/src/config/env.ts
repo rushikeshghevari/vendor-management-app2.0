@@ -75,6 +75,17 @@ const envSchema = z.object({
   COMPANY_PAN: z.string().optional(),
   COMPANY_EMAIL: z.email().optional(),
   COMPANY_PHONE: z.string().optional(),
+
+  // ---- SMTP (outbound email) ----
+  // Same optional/"unconfigured until set" pattern as Firebase/AI above —
+  // `shared/email/email.provider.ts` stays `null` (nothing sends, delivery
+  // is recorded as skipped) until every one of these is present.
+  SMTP_HOST: z.string().optional(),
+  SMTP_PORT: z.coerce.number().int().positive().default(587),
+  SMTP_SECURE: z.coerce.boolean().default(false),
+  SMTP_USER: z.string().optional(),
+  SMTP_PASSWORD: z.string().optional(),
+  SMTP_FROM: z.string().optional(),
 });
 
 export type Env = z.infer<typeof envSchema>;

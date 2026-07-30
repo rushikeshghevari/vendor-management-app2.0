@@ -1,2 +1,14 @@
-// Barrel for this module's domain types. Currently empty — see
-// ./payments.types.ts — re-export from there once it has real exports.
+export type {
+  PaymentStatus,
+  PaymentMethod,
+  PaymentAttachment,
+  PaymentSummary,
+  PaymentDetail,
+  PaymentStatusCounts,
+  PaymentListResult,
+  PaymentListParams,
+  PaymentEligibility,
+  PickedPaymentProof,
+  CreatePaymentRequest,
+  PaymentActivityEntry,
+} from './payments.types';

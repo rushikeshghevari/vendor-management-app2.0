@@ -1,8 +1,16 @@
+import type { PurchaseOrderSortableField } from './purchase-orders.constants';
+import type { PurchaseOrderStatus } from './purchase-orders.model';
+
 /**
  * Purchase Orders module — domain types.
- *
- * Skeleton only. Types describing the purchase orders domain (decoupled from
- * both the Mongoose document shape and the HTTP DTOs) will be defined
- * here as business logic is implemented.
  */
-export {};
+export interface PurchaseOrderListFilters {
+  page: number;
+  limit: number;
+  status?: PurchaseOrderStatus | undefined;
+  department?: string | undefined;
+  vendor?: string | undefined;
+  requirement?: string | undefined;
+  sortBy?: PurchaseOrderSortableField | undefined;
+  sortOrder: 'asc' | 'desc';
+}

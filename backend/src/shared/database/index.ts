@@ -22,3 +22,5 @@ export type { IActivityLog } from './activity-log.model';
 
 export { AuditLog, AuditAction } from './audit-log.model';
 export type { IAuditLog, IFieldChange } from './audit-log.model';
+
+export { withOptionalTransaction } from './transaction.helper';

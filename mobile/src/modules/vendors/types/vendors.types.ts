@@ -7,6 +7,9 @@ export type VendorStatus = 'PENDING_VERIFICATION' | 'ACTIVE' | 'INACTIVE' | 'BLA
 
 export type VendorType = 'MANUFACTURER' | 'DISTRIBUTOR' | 'SERVICE_PROVIDER' | 'CONTRACTOR' | 'RETAILER' | 'OTHER';
 
+/** "Constitution of Business" — legal structure, distinct from `VendorType`'s supply-role classification. */
+export type VendorConstitution = 'COMPANY' | 'PARTNERSHIP' | 'PROPRIETORSHIP' | 'INDIVIDUAL';
+
 export type VendorDocumentType =
   | 'GST_CERTIFICATE'
   | 'PAN_CARD'
@@ -42,6 +45,7 @@ export interface VendorDocument {
 
 export interface VendorDetail extends VendorSummary {
   legalName: string;
+  constitutionType: VendorConstitution | null;
   gstin: string | null;
   pan: string | null;
   msmeNumber: string | null;

@@ -91,8 +91,12 @@ export const NOTIFICATION_TEMPLATES: Record<NotificationType, NotificationTempla
     body: 'AI extraction for {requirementTitle} had low confidence on some fields — please verify before saving.',
   },
   [NotificationType.PurchaseOrderCreated]: {
-    title: 'Purchase order created',
-    body: 'Purchase order {poNumber} was created for {vendorName}.',
+    title: 'New Purchase Order Created',
+    body: '{poNumber} · {departmentName} · Vendor: {vendorName} · Created by {createdByName} · Amount: {totalAmount} · {poDate} · Status: SUBMITTED.',
+  },
+  [NotificationType.PurchaseOrderSent]: {
+    title: 'Purchase Order Successfully Sent',
+    body: 'Purchase order {poNumber} was sent to {vendorName} via {channel}.',
   },
   [NotificationType.PoIssued]: {
     title: 'Purchase order issued',
@@ -100,7 +104,15 @@ export const NOTIFICATION_TEMPLATES: Record<NotificationType, NotificationTempla
   },
   [NotificationType.GrnRecorded]: {
     title: 'Goods receipt recorded',
-    body: 'A goods receipt was recorded against {poNumber}.',
+    body: '{grnNumber} was recorded against {poNumber} by {receivedByName} — awaiting your verification.',
+  },
+  [NotificationType.GrnVerified]: {
+    title: 'Goods receipt verified',
+    body: '{grnNumber} against {poNumber} was verified.',
+  },
+  [NotificationType.GrnRejected]: {
+    title: 'Goods receipt rejected',
+    body: '{grnNumber} against {poNumber} was rejected: {reason}',
   },
   [NotificationType.VendorApproved]: {
     title: 'Vendor approved',
@@ -112,11 +124,15 @@ export const NOTIFICATION_TEMPLATES: Record<NotificationType, NotificationTempla
   },
   [NotificationType.InvoiceSubmitted]: {
     title: 'Invoice submitted',
-    body: 'An invoice for {poNumber} was submitted for verification.',
+    body: '{invoiceNumber} for {poNumber} was submitted for verification.',
   },
   [NotificationType.InvoiceVerified]: {
     title: 'Invoice verified',
-    body: 'The invoice for {poNumber} was verified against its purchase order.',
+    body: '{invoiceNumber} against {poNumber} was verified.',
+  },
+  [NotificationType.InvoiceRejected]: {
+    title: 'Invoice rejected',
+    body: '{invoiceNumber} against {poNumber} was rejected: {reason}',
   },
   [NotificationType.PaymentProcessed]: {
     title: 'Payment processed',

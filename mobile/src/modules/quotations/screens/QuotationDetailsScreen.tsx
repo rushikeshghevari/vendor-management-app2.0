@@ -19,6 +19,10 @@ import {
   useSelectQuotationMutation,
 } from '../services/quotations.api';
 import { useCheckExistingVendorMutation } from '@modules/vendors/services/vendors.api';
+import {
+  useCreatePurchaseOrderFromQuotationMutation,
+  useGetPurchaseOrderEligibilityQuery,
+} from '@modules/purchase-orders/services/purchase-orders.api';
 import type { QuotationAttachmentSummaryFile } from '../types/quotations.types';
 
 type Props = NativeStackScreenProps<MainStackParamList, 'QuotationDetails'>;
@@ -72,6 +76,7 @@ export function QuotationDetailsScreen({ route, navigation }: Props) {
   const canEditPermission = permissions.includes('quotations:upload');
   const canSelectPermission = permissions.includes('quotations:select');
   const canFinalizePermission = permissions.includes('quotations:finalize');
+  const canCreatePurchaseOrder = permissions.includes('purchase-orders:generate');
   // Same stale-cache issue as the Director Dashboard/Requirement Review
   // screens — a quotation's own status (Draft -> Submitted -> Selected/Not
   // Selected -> Finalized) is exactly what this screen exists to show
@@ -87,6 +92,12 @@ export function QuotationDetailsScreen({ route, navigation }: Props) {
   const [finalizeQuotation, { isLoading: isFinalizing }] = useFinalizeQuotationMutation();
   const [generatePortalLink, { isLoading: isGeneratingLink }] = useGenerateQuotationPortalLinkMutation();
   const [checkExistingVendor, { data: vendorCheckResult, isLoading: isCheckingVendor }] = useCheckExistingVendorMutation();
+  // "Create Purchase Order" only ever appears here, on a FINALIZED
+  // quotation's own details screen — never anywhere else in the app.
+  const { data: poEligibility } = useGetPurchaseOrderEligibilityQuery(quotationId, {
+    skip: quotation?.status !== 'FINALIZED' || !canCreatePurchaseOrder,
+  });
+  const [createPurchaseOrder, { isLoading: isCreatingPurchaseOrder }] = useCreatePurchaseOrderFromQuotationMutation();
   const [isRejectModalOpen, setIsRejectModalOpen] = useState(false);
   const [rejectRemarks, setRejectRemarks] = useState('');
   const [downloadingFileId, setDownloadingFileId] = useState<string | null>(null);
@@ -212,6 +223,15 @@ export function QuotationDetailsScreen({ route, navigation }: Props) {
   const whatsappVendorLink = async () => {
     if (!generatedVendorLink) return;
     await Linking.openURL(`https://wa.me/?text=${encodeURIComponent(`Secure vendor link: ${generatedVendorLink}`)}`);
+  };
+
+  const handleCreatePurchaseOrder = async () => {
+    try {
+      const created = await createPurchaseOrder(quotationId).unwrap();
+      navigation.navigate('PurchaseOrderDetails', { purchaseOrderId: created.id });
+    } catch (error) {
+      Alert.alert('Could not create purchase order', describeError(error));
+    }
   };
 
   if (isFetching && !quotation) {
@@ -541,6 +561,33 @@ export function QuotationDetailsScreen({ route, navigation }: Props) {
               );
             })()}
           </Card>
+        ) : null}
+
+        {quotation.status === 'FINALIZED' && canCreatePurchaseOrder ? (
+          <View className="mt-md">
+            {poEligibility?.eligible ? (
+              <Button
+                label="Create Purchase Order"
+                onPress={() => void handleCreatePurchaseOrder()}
+                loading={isCreatingPurchaseOrder}
+                fullWidth
+              />
+            ) : poEligibility?.existingPurchaseOrderId ? (
+              <Button
+                label="View Purchase Order"
+                variant="outline"
+                onPress={() =>
+                  navigation.navigate('PurchaseOrderDetails', { purchaseOrderId: poEligibility.existingPurchaseOrderId! })
+                }
+                fullWidth
+              />
+            ) : poEligibility ? (
+              <Button label="Create Purchase Order" variant="outline" disabled fullWidth />
+            ) : null}
+            {poEligibility && !poEligibility.eligible && !poEligibility.existingPurchaseOrderId ? (
+              <Text className="mt-xs text-xs text-neutral-500">{poEligibility.reason}</Text>
+            ) : null}
+          </View>
         ) : null}
 
         {canDecide ? (

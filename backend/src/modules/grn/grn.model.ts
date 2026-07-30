@@ -57,14 +57,17 @@ export interface IGrn extends Document, IBaseDocument {
   status: GrnStatus;
   verifiedBy: Types.ObjectId | null;
   verifiedAt: Date | null;
+  /** Accounts' own note on the verify/reject decision — optional when verifying, required when rejecting (see `checkRejectionRemarks` below). */
+  verificationRemarks: string | null;
   attachments: Types.ObjectId[];
+  /** Whether this GRN, together with every prior GRN against the same PO, brought all of that PO's items to fully received (`PurchaseOrderItem.pendingQuantity === 0`) — set once, at verification, never retroactively recomputed if a later PO item change would invalidate it (there is none in this system: PO items are immutable after creation). */
   isFullyReceived: boolean;
 }
 
 const grnSchema = new Schema<IGrn>({
   ...baseSchemaFields,
-  grnNumber: { type: String, required: true, trim: true, unique: true },
-  purchaseOrder: { type: Schema.Types.ObjectId, ref: 'PurchaseOrder', required: true },
+  grnNumber: { type: String, required: true, trim: true, unique: true, immutable: true },
+  purchaseOrder: { type: Schema.Types.ObjectId, ref: 'PurchaseOrder', required: true, immutable: true },
   vendor: { type: Schema.Types.ObjectId, ref: 'Vendor', required: true },
   company: { type: Schema.Types.ObjectId, ref: 'Company', required: true },
   branch: { type: Schema.Types.ObjectId, ref: 'Branch', default: null },
@@ -87,6 +90,7 @@ const grnSchema = new Schema<IGrn>({
   },
   verifiedBy: { type: Schema.Types.ObjectId, ref: 'User', default: null },
   verifiedAt: { type: Date, default: null },
+  verificationRemarks: { type: String, trim: true, maxlength: 1000, default: null },
   attachments: [{ type: Schema.Types.ObjectId, ref: 'File' }],
   isFullyReceived: { type: Boolean, default: false },
 });
@@ -102,6 +106,9 @@ grnSchema.pre('validate', function checkRejectionReasons() {
       );
     }
   });
+  if (this.status === GrnStatus.Rejected && !this.verificationRemarks) {
+    this.invalidate('verificationRemarks', 'verificationRemarks is required when status is REJECTED');
+  }
 });
 
 grnSchema.index({ purchaseOrder: 1 });

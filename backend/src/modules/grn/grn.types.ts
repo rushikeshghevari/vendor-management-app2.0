@@ -1,8 +1,16 @@
+import type { GrnSortableField } from './grn.constants';
+import type { GrnStatus } from './grn.model';
+
 /**
  * Grn module — domain types.
- *
- * Skeleton only. Types describing the grn domain (decoupled from
- * both the Mongoose document shape and the HTTP DTOs) will be defined
- * here as business logic is implemented.
  */
-export {};
+export interface GrnListFilters {
+  page: number;
+  limit: number;
+  status?: GrnStatus | undefined;
+  purchaseOrder?: string | undefined;
+  vendor?: string | undefined;
+  department?: string | undefined;
+  sortBy?: GrnSortableField | undefined;
+  sortOrder: 'asc' | 'desc';
+}

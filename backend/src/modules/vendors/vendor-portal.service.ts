@@ -2,7 +2,7 @@ import { hashToken } from '@shared/security';
 import { AuditAction, AuditLog, Counter, CounterKey, EntityType, LogStatus } from '@shared/database';
 import { ApiError } from '@shared/responses';
 import { formatVendorCode } from './vendors.constants';
-import { Vendor, VendorStatus, type IVendor, type VendorType } from './vendors.model';
+import { Vendor, VendorConstitution, VendorStatus, type IVendor } from './vendors.model';
 import { VendorDocument, VendorDocumentType, VendorDocumentVerificationStatus } from './vendor-document.model';
 import { VendorOnboardingToken, OnboardingTokenStatus, OnboardingTokenType } from './vendor-onboarding.model';
 import { NotificationsService } from '@modules/notifications/notifications.service';
@@ -50,7 +50,15 @@ export interface VendorPortalSubmitPayload {
   pan: string;
   msmeNumber?: string;
   cin?: string;
-  vendorType: string;
+  /**
+   * "Vendor Constitution / Type" on the onboarding form — the vendor's
+   * legal structure (Company/Partnership/Proprietorship/Individual), not
+   * `Vendor.vendorType`'s supply-role classification (Manufacturer/
+   * Distributor/etc). Kept as `constitutionType` end-to-end (mobile form
+   * field name included) specifically so it's never confused with, or
+   * blindly cast into, that unrelated enum again.
+   */
+  constitutionType?: string;
   address: string;
   state: string;
   city: string;
@@ -164,6 +172,7 @@ export class VendorPortalService {
           msmeNumber: v.msmeNumber,
           cin: v.cin,
           vendorType: v.vendorType,
+          constitutionType: v.constitutionType,
           contactPerson: v.contactPerson,
           mobileNumber: v.mobileNumber,
           alternateMobile: v.alternateMobile,
@@ -264,6 +273,10 @@ export class VendorPortalService {
       });
     }
 
+    if (payload.constitutionType && !Object.values(VendorConstitution).includes(payload.constitutionType as VendorConstitution)) {
+      throw ApiError.badRequest(`Invalid vendor constitution type: ${payload.constitutionType}`);
+    }
+
     // Update Vendor fields
     vendor.companyName = payload.companyName.trim();
     vendor.legalName = payload.legalName?.trim() || payload.companyName.trim();
@@ -272,7 +285,7 @@ export class VendorPortalService {
     vendor.pan = payload.pan.trim().toUpperCase();
     vendor.msmeNumber = payload.msmeNumber?.trim() || null;
     vendor.cin = payload.cin?.trim().toUpperCase() || null;
-    vendor.vendorType = payload.vendorType as VendorType;
+    vendor.constitutionType = (payload.constitutionType as VendorConstitution | undefined) ?? null;
     vendor.contactPerson = payload.contactPerson.trim();
     vendor.mobileNumber = payload.mobileNumber.trim();
     vendor.alternateMobile = payload.alternateMobile?.trim() || null;

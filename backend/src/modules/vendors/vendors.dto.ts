@@ -1,6 +1,6 @@
 import type { PaginationMeta } from '@shared/helpers';
 import type { VendorDocumentType, VendorDocumentVerificationStatus } from './vendor-document.model';
-import type { VendorStatus, VendorType } from './vendors.model';
+import type { VendorConstitution, VendorStatus, VendorType } from './vendors.model';
 
 /**
  * Vendors module — Data Transfer Objects.
@@ -32,6 +32,7 @@ export interface VendorDocumentDto {
 
 export interface VendorDetailDto extends VendorSummaryDto {
   legalName: string;
+  constitutionType: VendorConstitution | null;
   gstin: string | null;
   pan: string | null;
   msmeNumber: string | null;

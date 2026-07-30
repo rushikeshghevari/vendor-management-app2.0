@@ -28,6 +28,19 @@ export enum VendorType {
   Other = 'OTHER',
 }
 
+/**
+ * "Constitution of Business" — the vendor's legal structure (a standard
+ * Indian vendor-KYC field, distinct from `VendorType`'s supply-role
+ * classification). Self-declared by the vendor on the Vendor Portal
+ * onboarding form ("Vendor Constitution / Type").
+ */
+export enum VendorConstitution {
+  Company = 'COMPANY',
+  Partnership = 'PARTNERSHIP',
+  Proprietorship = 'PROPRIETORSHIP',
+  Individual = 'INDIVIDUAL',
+}
+
 export interface IVendor extends Document, IBaseDocument {
   vendorCode: string;
   companyName: string;
@@ -38,6 +51,7 @@ export interface IVendor extends Document, IBaseDocument {
   cin: string | null;
   category: string[];
   vendorType: VendorType;
+  constitutionType: VendorConstitution | null;
   contactPerson: string;
   mobileNumber: string;
   alternateMobile: string | null;
@@ -84,11 +98,16 @@ const vendorSchema = new Schema<IVendor>({
   vendorCode: { type: String, required: true, trim: true, uppercase: true, unique: true },
   companyName: { type: String, required: true, trim: true, maxlength: 200 },
   legalName: { type: String, required: true, trim: true, maxlength: 200 },
+  // No `default: null` — the `unique, sparse` index below only excludes a
+  // path that's genuinely absent, not one explicitly set to `null` (which
+  // Mongoose would otherwise write for every vendor via the default). With
+  // a default, at most one vendor without a GSTIN could ever exist system-
+  // wide; leaving the path unset when not provided lets any number of
+  // GSTIN-less vendors coexist, same as `email`'s own sparse index.
   gstin: {
     type: String,
     trim: true,
     uppercase: true,
-    default: null,
     match: /^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z]{1}[1-9A-Z]{1}Z[0-9A-Z]{1}$/,
   },
   pan: {
@@ -106,6 +125,11 @@ const vendorSchema = new Schema<IVendor>({
     enum: Object.values(VendorType),
     required: true,
     default: VendorType.Other,
+  },
+  constitutionType: {
+    type: String,
+    enum: Object.values(VendorConstitution),
+    default: null,
   },
   contactPerson: { type: String, required: true, trim: true },
   mobileNumber: { type: String, required: true, trim: true, match: /^[0-9]{10}$/ },

@@ -63,7 +63,28 @@ export type MainStackParamList = {
   EditQuotation: { quotationId: string };
   QuotationComparison: { requirementId: string };
   PurchaseOrders: undefined;
+  // "Create Purchase Order" only ever appears on a FINALIZED quotation's own
+  // details screen — there is no separate creation screen/route.
+  PurchaseOrderDetails: { purchaseOrderId: string };
+  // Company-wide GRN feed, and its own detail screen — same
+  // read-broadly/write-narrowly pattern as PurchaseOrders. "Record GRN"
+  // only ever appears on a SENT_TO_VENDOR purchase order's own details
+  // screen, same reasoning as "Create Purchase Order" above.
+  GrnList: undefined;
+  GrnDetails: { grnId: string };
+  RecordGrn: { purchaseOrderId: string };
+  // Same read-broadly/write-narrowly pattern as GRN. "Create Invoice" only
+  // ever appears on a VERIFIED GRN's own details screen — there is no
+  // separate creation screen/route.
+  InvoiceList: undefined;
+  InvoiceDetails: { invoiceId: string };
+  CreateInvoice: { grnId: string };
+  // Same pattern again — "Create Payment" only ever appears on a VERIFIED
+  // invoice's own details screen; "Release" (mark successful) lives on the
+  // payment's own details screen instead of a separate route.
   Payments: undefined;
+  PaymentDetails: { paymentId: string };
+  CreatePayment: { invoiceId: string };
   // Director-only — reached from the Home screen's Director-only Quick
   // Action ("Director Dashboard"), same pattern as the Super Admin-only
   // master-data shortcuts below. `dashboard:director` is the real,

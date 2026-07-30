@@ -1,2 +1,2 @@
-export type { PdfGenerator } from './pdf.provider';
+export type { PdfGenerator, PurchaseOrderPdfInput, PurchaseOrderPdfItem } from './pdf.provider';
 export { pdfGenerator } from './pdf.provider';

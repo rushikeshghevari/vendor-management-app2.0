@@ -100,6 +100,7 @@ function toDetailDto(doc: IVendor, documents: IVendorDocument[]): VendorDetailDt
   return {
     ...toSummaryDto(doc),
     legalName: doc.legalName,
+    constitutionType: doc.constitutionType,
     gstin: doc.gstin,
     pan: doc.pan,
     msmeNumber: doc.msmeNumber,

@@ -42,7 +42,10 @@ export function VendorRegisterScreen({ route }: Props) {
   const [companyName, setCompanyName] = useState('');
   const [legalName, setLegalName] = useState('');
   const [ownerName, setOwnerName] = useState('');
-  const [vendorType, setVendorType] = useState('COMPANY');
+  // "Vendor Constitution / Type" — the vendor's legal structure, distinct
+  // from the backend's `Vendor.vendorType` (Manufacturer/Distributor/etc.
+  // supply-role classification) — see `VendorConstitution` on the backend.
+  const [constitutionType, setConstitutionType] = useState('COMPANY');
   const [gstin, setGstin] = useState('');
   const [pan, setPan] = useState('');
   const [msmeNumber, setMsmeNumber] = useState('');
@@ -89,7 +92,7 @@ export function VendorRegisterScreen({ route }: Props) {
       if (v.companyName) setCompanyName(v.companyName);
       if (v.legalName) setLegalName(v.legalName);
       if (v.ownerName) setOwnerName(v.ownerName);
-      if (v.vendorType) setVendorType(v.vendorType);
+      if (v.constitutionType) setConstitutionType(v.constitutionType);
       if (v.gstin) setGstin(v.gstin);
       if (v.pan) setPan(v.pan);
       if (v.msmeNumber) setMsmeNumber(v.msmeNumber);
@@ -180,7 +183,7 @@ export function VendorRegisterScreen({ route }: Props) {
       formData.append('companyName', companyName.trim());
       formData.append('legalName', legalName.trim() || companyName.trim());
       formData.append('ownerName', ownerName.trim());
-      formData.append('vendorType', vendorType);
+      formData.append('constitutionType', constitutionType);
       formData.append('gstin', gstin.trim().toUpperCase());
       formData.append('pan', pan.trim().toUpperCase());
       formData.append('msmeNumber', msmeNumber.trim());
@@ -410,12 +413,12 @@ export function VendorRegisterScreen({ route }: Props) {
               {['COMPANY', 'PARTNERSHIP', 'PROPRIETORSHIP', 'INDIVIDUAL'].map((type) => (
                 <TouchableOpacity
                   key={type}
-                  onPress={() => setVendorType(type)}
+                  onPress={() => setConstitutionType(type)}
                   className={`px-md py-xs rounded-md border ${
-                    vendorType === type ? 'bg-primary-600 border-primary-600' : 'bg-neutral-50 border-neutral-300'
+                    constitutionType === type ? 'bg-primary-600 border-primary-600' : 'bg-neutral-50 border-neutral-300'
                   }`}
                 >
-                  <Text className={`text-xs font-medium ${vendorType === type ? 'text-white' : 'text-neutral-700'}`}>
+                  <Text className={`text-xs font-medium ${constitutionType === type ? 'text-white' : 'text-neutral-700'}`}>
                     {type}
                   </Text>
                 </TouchableOpacity>

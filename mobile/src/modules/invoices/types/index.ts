@@ -1,2 +1,16 @@
-// Barrel for this module's domain types. Currently empty — see
-// ./invoices.types.ts — re-export from there once it has real exports.
+export type {
+  InvoiceStatus,
+  InvoiceItem,
+  InvoiceSummary,
+  InvoiceDetail,
+  InvoiceStatusCounts,
+  InvoiceListResult,
+  InvoiceListParams,
+  InvoiceEligibilityItem,
+  InvoiceEligibility,
+  CreateInvoiceItemInput,
+  CreateInvoiceRequest,
+  VerifyInvoiceRequest,
+  RejectInvoiceRequest,
+  InvoiceActivityEntry,
+} from './invoices.types';

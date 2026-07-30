@@ -8,7 +8,7 @@ import {
   type IBaseDocument,
 } from '@shared/database';
 
-/** Line items of a `PurchaseOrder`, and the record against which receipt (`Grn`) is tracked quantity-by-quantity. */
+/** Line items of a `PurchaseOrder` — auto-copied verbatim from the finalized `QuotationItem` at creation time — and the record against which receipt (`Grn`) is tracked quantity-by-quantity. */
 export interface IPurchaseOrderItem extends Document, IBaseDocument {
   purchaseOrder: Types.ObjectId;
   quotationItem: Types.ObjectId;
@@ -17,6 +17,9 @@ export interface IPurchaseOrderItem extends Document, IBaseDocument {
   quantity: number;
   unit: string;
   unitPrice: Types.Decimal128;
+  discountPercent: number;
+  gstRate: number;
+  gstAmount: Types.Decimal128;
   totalPrice: Types.Decimal128;
   /** Running total, incremented as `Grn`s are recorded against this item. */
   receivedQuantity: number;
@@ -34,6 +37,9 @@ const purchaseOrderItemSchema = new Schema<IPurchaseOrderItem>({
   quantity: { type: Number, required: true, min: 1 },
   unit: { type: String, required: true, trim: true },
   unitPrice: { type: Schema.Types.Decimal128, required: true },
+  discountPercent: { type: Number, default: 0, min: 0, max: 100 },
+  gstRate: { type: Number, default: 0, min: 0, max: 100 },
+  gstAmount: { type: Schema.Types.Decimal128, required: true },
   totalPrice: { type: Schema.Types.Decimal128, required: true },
   receivedQuantity: { type: Number, default: 0, min: 0 },
   pendingQuantity: { type: Number, default: 0, min: 0 },

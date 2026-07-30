@@ -1,2 +1,14 @@
-// Barrel for this module's domain types. Currently empty — see
-// ./purchase-orders.types.ts — re-export from there once it has real exports.
+export type {
+  PurchaseOrderStatus,
+  PurchaseOrderSendChannel,
+  PurchaseOrderItem,
+  PurchaseOrderVendorSnapshot,
+  PurchaseOrderSummary,
+  PurchaseOrderDetail,
+  PurchaseOrderStatusCounts,
+  PurchaseOrderListResult,
+  PurchaseOrderListParams,
+  PurchaseOrderEligibility,
+  SendPurchaseOrderRequest,
+  SendPurchaseOrderResult,
+} from './purchase-orders.types';

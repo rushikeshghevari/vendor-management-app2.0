@@ -1,8 +1,16 @@
+import type { InvoiceSortableField } from './invoices.constants';
+import type { InvoiceStatus } from './invoices.model';
+
 /**
  * Invoices module — domain types.
- *
- * Skeleton only. Types describing the invoices domain (decoupled from
- * both the Mongoose document shape and the HTTP DTOs) will be defined
- * here as business logic is implemented.
  */
-export {};
+export interface InvoiceListFilters {
+  page: number;
+  limit: number;
+  status?: InvoiceStatus | undefined;
+  purchaseOrder?: string | undefined;
+  vendor?: string | undefined;
+  department?: string | undefined;
+  sortBy?: InvoiceSortableField | undefined;
+  sortOrder: 'asc' | 'desc';
+}

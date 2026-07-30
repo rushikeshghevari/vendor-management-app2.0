@@ -605,16 +605,108 @@ export class NotificationsService {
   async notifyPurchaseOrderCreated(
     userId: string,
     purchaseOrderId: string,
-    poNumber: string,
-    vendorName: string,
+    data: {
+      poNumber: string;
+      departmentName: string;
+      vendorName: string;
+      createdByName: string;
+      totalAmount: string;
+      poDate: string;
+    },
   ): Promise<NotificationResponseDto> {
     return this.notify({
       type: NotificationType.PurchaseOrderCreated,
       userId,
       entityType: EntityType.PurchaseOrder,
       entityId: purchaseOrderId,
-      templateData: { poNumber, vendorName },
+      priority: NotificationPriority.High,
+      templateData: { ...data },
     });
+  }
+
+  async notifyPurchaseOrderSentToVendor(
+    userId: string,
+    purchaseOrderId: string,
+    poNumber: string,
+    vendorName: string,
+    channel: string,
+  ): Promise<NotificationResponseDto> {
+    return this.notify({
+      type: NotificationType.PurchaseOrderSent,
+      userId,
+      entityType: EntityType.PurchaseOrder,
+      entityId: purchaseOrderId,
+      templateData: { poNumber, vendorName, channel },
+    });
+  }
+
+  /** Fired when a Department User records a GRN — targets Accounts, who owe the verify/reject decision. `entityType: Grn` (not `PurchaseOrder`) since the GRN itself is what needs opening/acting on. */
+  async notifyGrnRecorded(
+    userId: string,
+    grnId: string,
+    grnNumber: string,
+    poNumber: string,
+    receivedByName: string,
+  ): Promise<NotificationResponseDto> {
+    return this.notify({
+      type: NotificationType.GrnRecorded,
+      userId,
+      entityType: EntityType.Grn,
+      entityId: grnId,
+      priority: NotificationPriority.High,
+      templateData: { grnNumber, poNumber, receivedByName },
+    });
+  }
+
+  async notifyGrnVerified(userId: string, grnId: string, grnNumber: string, poNumber: string): Promise<NotificationResponseDto> {
+    return this.notify({
+      type: NotificationType.GrnVerified,
+      userId,
+      entityType: EntityType.Grn,
+      entityId: grnId,
+      templateData: { grnNumber, poNumber },
+    });
+  }
+
+  async notifyGrnRejected(
+    userId: string,
+    grnId: string,
+    grnNumber: string,
+    poNumber: string,
+    reason: string,
+  ): Promise<NotificationResponseDto> {
+    return this.notify({
+      type: NotificationType.GrnRejected,
+      userId,
+      entityType: EntityType.Grn,
+      entityId: grnId,
+      priority: NotificationPriority.High,
+      templateData: { grnNumber, poNumber, reason },
+    });
+  }
+
+  /**
+   * Sends a plain email to an address outside this system (a vendor — not
+   * a `User`, so there's no recipient to attach an in-app `Notification`
+   * record to). The only sanctioned way a feature module reaches
+   * `emailProvider` directly — see this class's own doc comment
+   * ("every feature module reaches push/email/WhatsApp/SMS delivery
+   * exclusively through the notify* methods here, never a provider
+   * directly"); this is that method for the one case where the recipient
+   * genuinely isn't a `User`.
+   */
+  async sendExternalEmail(
+    to: string,
+    subject: string,
+    html: string,
+    attachments?: { filename: string; path: string }[],
+  ): Promise<{ sent: boolean; reason?: string }> {
+    if (!emailProvider) {
+      logger.warn('Email provider not configured — skipping external email', { to, subject });
+      return { sent: false, reason: 'Email provider not configured' };
+    }
+    await emailProvider.send({ to, subject, html, ...(attachments ? { attachments } : {}) });
+    return { sent: true };
   }
 
   async notifyVendorApproved(
@@ -628,6 +720,55 @@ export class NotificationsService {
       entityType: EntityType.Vendor,
       entityId: vendorId,
       templateData: { vendorName },
+    });
+  }
+
+  /** Fired when a Department User submits a DRAFT invoice — targets Accounts, who owe the verify/reject decision. */
+  async notifyInvoiceSubmitted(
+    userId: string,
+    invoiceId: string,
+    invoiceNumber: string,
+    poNumber: string,
+  ): Promise<NotificationResponseDto> {
+    return this.notify({
+      type: NotificationType.InvoiceSubmitted,
+      userId,
+      entityType: EntityType.Invoice,
+      entityId: invoiceId,
+      priority: NotificationPriority.High,
+      templateData: { invoiceNumber, poNumber },
+    });
+  }
+
+  async notifyInvoiceVerified(
+    userId: string,
+    invoiceId: string,
+    invoiceNumber: string,
+    poNumber: string,
+  ): Promise<NotificationResponseDto> {
+    return this.notify({
+      type: NotificationType.InvoiceVerified,
+      userId,
+      entityType: EntityType.Invoice,
+      entityId: invoiceId,
+      templateData: { invoiceNumber, poNumber },
+    });
+  }
+
+  async notifyInvoiceRejected(
+    userId: string,
+    invoiceId: string,
+    invoiceNumber: string,
+    poNumber: string,
+    reason: string,
+  ): Promise<NotificationResponseDto> {
+    return this.notify({
+      type: NotificationType.InvoiceRejected,
+      userId,
+      entityType: EntityType.Invoice,
+      entityId: invoiceId,
+      priority: NotificationPriority.High,
+      templateData: { invoiceNumber, poNumber, reason },
     });
   }
 

@@ -3,6 +3,7 @@ import { Requirement, RequirementStatus, type IRequirement } from '@modules/requ
 import { Quotation, QuotationStatus } from '@modules/quotations';
 import { Vendor, VendorStatus } from '@modules/vendors/vendors.model';
 import { VendorOnboardingToken } from '@modules/vendors/vendor-onboarding.model';
+import { PurchaseOrder, PurchaseOrderStatus } from '@modules/purchase-orders';
 import { env } from '@config/env';
 import { AuditAction, AuditLog, EntityType } from '@shared/database';
 import { buildPaginationMeta, getSkip } from '@shared/helpers';
@@ -255,6 +256,8 @@ export class DashboardService {
       pendingDirectorApproval,
       vendorRegistrationPending,
       vendorRegistrationCompleted,
+      totalPurchaseOrders,
+      draftPurchaseOrders,
     ] = await Promise.all([
       Requirement.countDocuments({ requestedBy: actorObjectId, isDeleted: false }),
       Requirement.countDocuments({ requestedBy: actorObjectId, status: RequirementStatus.Draft, isDeleted: false }),
@@ -283,6 +286,12 @@ export class DashboardService {
         isDeleted: false,
         status: VendorStatus.Active,
       }),
+      PurchaseOrder.countDocuments({
+        createdBy: actorObjectId,
+        isDeleted: false,
+        status: { $ne: PurchaseOrderStatus.Cancelled },
+      }),
+      PurchaseOrder.countDocuments({ createdBy: actorObjectId, isDeleted: false, status: PurchaseOrderStatus.Draft }),
     ]);
 
     return {
@@ -294,15 +303,20 @@ export class DashboardService {
       pendingDirectorApproval,
       vendorRegistrationPending,
       vendorRegistrationCompleted,
+      totalPurchaseOrders,
+      draftPurchaseOrders,
     };
   }
 
   async getAccountsSummary(): Promise<AccountsDashboardSummaryDto> {
-    const [pendingVendorVerification, vendorUpdateRequests, activeVendors, rejectedVendors] = await Promise.all([
+    const [pendingVendorVerification, vendorUpdateRequests, activeVendors, rejectedVendors, totalPurchaseOrders] = await Promise.all([
       Vendor.countDocuments({ isDeleted: false, status: { $in: [VendorStatus.OnboardingSubmitted, VendorStatus.UnderReview] } }),
       Vendor.countDocuments({ isDeleted: false, status: VendorStatus.OnboardingPending, requestedChangesRemarks: { $ne: null } }),
       Vendor.countDocuments({ isDeleted: false, status: VendorStatus.Active }),
       Vendor.countDocuments({ isDeleted: false, status: VendorStatus.Rejected }),
+      // DRAFT purchase orders stay private to their creator — Accounts must
+      // never see a count that implies one exists before it's Submitted.
+      PurchaseOrder.countDocuments({ isDeleted: false, status: { $nin: [PurchaseOrderStatus.Draft, PurchaseOrderStatus.Cancelled] } }),
     ]);
 
     return {
@@ -310,6 +324,7 @@ export class DashboardService {
       vendorUpdateRequests,
       activeVendors,
       rejectedVendors,
+      totalPurchaseOrders,
     };
   }
 

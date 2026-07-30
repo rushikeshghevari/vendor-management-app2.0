@@ -18,14 +18,11 @@ function navigateIntoMain(screen: string, params?: Record<string, unknown>): voi
  * entity today (`notifyUserCreated`/`notifyPasswordChanged`/
  * `notifyPasswordReset`) sets `entityId` to the *recipient's own* id, i.e.
  * "here's something about your account," which `Profile` (param-less,
- * reads the signed-in user from Redux) answers directly. `Department` and
- * `Quotation` point at their real detail screens (the AI-Assisted
- * Quotation Upload module added `QuotationDetails`). `PurchaseOrder`/
- * `Payment` still fall back to their list screen — no per-item detail
- * screen exists for them yet (see `navigation/types.ts`'s
- * `MainStackParamList`) — and anything else (including no data at all)
- * falls back to the Notifications list itself rather than a silent no-op
- * tap.
+ * reads the signed-in user from Redux) answers directly. `Department`,
+ * `Quotation`, `PurchaseOrder`, `Grn`, `Invoice`, and `Payment` all point
+ * at their real detail screens now. Anything else (including no data at
+ * all) falls back to the Notifications list itself rather than a silent
+ * no-op tap.
  */
 export function navigateToNotificationTarget(data: Record<string, unknown> | undefined): void {
   const entityType = typeof data?.entityType === 'string' ? (data.entityType as EntityType) : undefined;
@@ -75,9 +72,31 @@ export function navigateToNotificationTarget(data: Record<string, unknown> | und
       navigateIntoMain('Quotations');
       return;
     case 'PurchaseOrder':
+      if (entityId) {
+        navigateIntoMain('PurchaseOrderDetails', { purchaseOrderId: entityId });
+        return;
+      }
       navigateIntoMain('PurchaseOrders');
       return;
+    case 'Grn':
+      if (entityId) {
+        navigateIntoMain('GrnDetails', { grnId: entityId });
+        return;
+      }
+      navigateIntoMain('GrnList');
+      return;
+    case 'Invoice':
+      if (entityId) {
+        navigateIntoMain('InvoiceDetails', { invoiceId: entityId });
+        return;
+      }
+      navigateIntoMain('InvoiceList');
+      return;
     case 'Payment':
+      if (entityId) {
+        navigateIntoMain('PaymentDetails', { paymentId: entityId });
+        return;
+      }
       navigateIntoMain('Payments');
       return;
     default:

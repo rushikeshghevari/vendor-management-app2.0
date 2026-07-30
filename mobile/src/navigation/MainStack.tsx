@@ -11,8 +11,10 @@ import {
   QuotationsScreen,
   UploadQuotationScreen,
 } from '@modules/quotations/screens';
-import { PurchaseOrdersScreen } from '@modules/purchase-orders/screens';
-import { PaymentsScreen } from '@modules/payments/screens';
+import { PurchaseOrderDetailsScreen, PurchaseOrdersScreen } from '@modules/purchase-orders/screens';
+import { GrnDetailsScreen, GrnListScreen, RecordGrnScreen } from '@modules/grn/screens';
+import { CreateInvoiceScreen, InvoiceDetailsScreen, InvoiceListScreen } from '@modules/invoices/screens';
+import { CreatePaymentScreen, PaymentDetailsScreen, PaymentsScreen } from '@modules/payments/screens';
 import { NotificationsScreen } from '@modules/notifications/screens';
 import { usePushNotifications } from '@modules/notifications/hooks';
 import { SettingsScreen } from '@modules/settings/screens';
@@ -67,7 +69,16 @@ export function MainStack() {
       <Stack.Screen name="DirectorDashboard" component={DirectorDashboardScreen} />
       <Stack.Screen name="DirectorRequirementReview" component={DirectorRequirementReviewScreen} />
       <Stack.Screen name="PurchaseOrders" component={PurchaseOrdersScreen} />
+      <Stack.Screen name="PurchaseOrderDetails" component={PurchaseOrderDetailsScreen} />
+      <Stack.Screen name="GrnList" component={GrnListScreen} />
+      <Stack.Screen name="GrnDetails" component={GrnDetailsScreen} />
+      <Stack.Screen name="RecordGrn" component={RecordGrnScreen} />
+      <Stack.Screen name="InvoiceList" component={InvoiceListScreen} />
+      <Stack.Screen name="InvoiceDetails" component={InvoiceDetailsScreen} />
+      <Stack.Screen name="CreateInvoice" component={CreateInvoiceScreen} />
       <Stack.Screen name="Payments" component={PaymentsScreen} />
+      <Stack.Screen name="PaymentDetails" component={PaymentDetailsScreen} />
+      <Stack.Screen name="CreatePayment" component={CreatePaymentScreen} />
       <Stack.Screen name="DepartmentsList" component={DepartmentsListScreen} />
       <Stack.Screen name="DepartmentDetails" component={DepartmentDetailsScreen} />
       <Stack.Screen name="CreateDepartment" component={CreateDepartmentScreen} />

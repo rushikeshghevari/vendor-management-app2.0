@@ -45,6 +45,9 @@ export interface DepartmentDashboardSummaryDto {
   pendingDirectorApproval: number;
   vendorRegistrationPending: number;
   vendorRegistrationCompleted: number;
+  /** Purchase orders raised against this Department User's own requirements — draft or locked (Submitted onward), excluding Cancelled. */
+  totalPurchaseOrders: number;
+  draftPurchaseOrders: number;
 }
 
 export interface AccountsDashboardSummaryDto {
@@ -52,6 +55,8 @@ export interface AccountsDashboardSummaryDto {
   vendorUpdateRequests: number;
   activeVendors: number;
   rejectedVendors: number;
+  /** Company-wide, matching this dashboard's other counts — Accounts is read-only on purchase orders but needs the same visibility every other role gets. */
+  totalPurchaseOrders: number;
 }
 
 export interface ApprovedQuotationDto {
